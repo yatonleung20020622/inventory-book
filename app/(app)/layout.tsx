@@ -1,16 +1,20 @@
 import { connection } from "next/server";
-import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { auth, signOut } from "@/auth";
 import { AppShell } from "@/components/app-shell";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { prisma } from "@/lib/prisma";
 
+/** Auth + DB shell cannot paint instantly; exempt from instant-nav validation. */
+export const instant = false;
+
 async function AuthenticatedShell({ children }: { children: ReactNode }) {
   await connection();
   const session = await auth();
+  // Instant/prefetch validation often has no cookies. Never redirect() here —
+  // middleware already gates unauthenticated access to app routes.
   if (!session?.user?.id) {
-    redirect("/login");
+    return <PageSkeleton label="Loading workspace" variant="shell" />;
   }
 
   const user = await prisma.user.findUnique({
@@ -19,7 +23,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   });
 
   if (!user) {
-    redirect("/login");
+    return <PageSkeleton label="Loading workspace" variant="shell" />;
   }
 
   async function signOutAction() {
@@ -41,7 +45,9 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<PageSkeleton label="Loading workspace" variant="shell" />}>
+    <Suspense
+      fallback={<PageSkeleton label="Loading workspace" variant="shell" />}
+    >
       <AuthenticatedShell>{children}</AuthenticatedShell>
     </Suspense>
   );

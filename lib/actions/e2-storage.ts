@@ -26,56 +26,81 @@ export type E2StorageDashboardStatus = {
   };
 };
 
+const emptyTracked = {
+  imageCount: 0,
+  imageBytes: 0,
+  imageBytesLabel: formatByteSize(0),
+};
+
 export async function getE2StorageDashboardStatus(): Promise<E2StorageDashboardStatus> {
-  const session = await auth();
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
-  }
-
-  const imageAgg = await prisma.travelPlanImage.aggregate({
-    _count: { _all: true },
-    _sum: { sizeBytes: true },
-  });
-  const appTracked = {
-    imageCount: imageAgg._count._all,
-    imageBytes: imageAgg._sum.sizeBytes ?? 0,
-    imageBytesLabel: formatByteSize(imageAgg._sum.sizeBytes ?? 0),
-  };
-
-  if (!isE2Configured()) {
-    return {
-      configured: false,
-      error: "iDrive e2 is not configured.",
-      appTracked,
-    };
-  }
-
   try {
-    const usage = await getBucketUsageForRootPrefix();
-    const usedPercent =
-      usage.quotaBytes > 0
-        ? Math.min(100, Math.round((usage.usedBytes / usage.quotaBytes) * 100))
-        : 0;
-    return {
-      configured: true,
-      usage: {
-        ...usage,
-        usedLabel: formatByteSize(usage.usedBytes),
-        remainingLabel: formatByteSize(usage.remainingBytes),
-        quotaLabel: formatByteSize(usage.quotaBytes),
-        freeEgressLabel: formatByteSize(usage.freeEgressAllowanceBytes),
-        usedPercent,
-      },
-      appTracked,
+    const session = await auth();
+    if (!session?.user?.id) {
+      // Prefetch / instant validation may run without a session — never throw.
+      return {
+        configured: isE2Configured(),
+        error: "Sign in to view storage status.",
+        appTracked: emptyTracked,
+      };
+    }
+
+    const imageAgg = await prisma.travelPlanImage.aggregate({
+      _count: { _all: true },
+      _sum: { sizeBytes: true },
+    });
+    const appTracked = {
+      imageCount: imageAgg._count._all,
+      imageBytes: imageAgg._sum.sizeBytes ?? 0,
+      imageBytesLabel: formatByteSize(imageAgg._sum.sizeBytes ?? 0),
     };
+
+    if (!isE2Configured()) {
+      return {
+        configured: false,
+        error: "iDrive e2 is not configured.",
+        appTracked,
+      };
+    }
+
+    try {
+      const usage = await getBucketUsageForRootPrefix();
+      const usedPercent =
+        usage.quotaBytes > 0
+          ? Math.min(
+              100,
+              Math.round((usage.usedBytes / usage.quotaBytes) * 100),
+            )
+          : 0;
+      return {
+        configured: true,
+        usage: {
+          ...usage,
+          usedLabel: formatByteSize(usage.usedBytes),
+          remainingLabel: formatByteSize(usage.remainingBytes),
+          quotaLabel: formatByteSize(usage.quotaBytes),
+          freeEgressLabel: formatByteSize(usage.freeEgressAllowanceBytes),
+          usedPercent,
+        },
+        appTracked,
+      };
+    } catch (error) {
+      return {
+        configured: true,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to read e2 storage usage.",
+        appTracked,
+      };
+    }
   } catch (error) {
     return {
-      configured: true,
+      configured: isE2Configured(),
       error:
         error instanceof Error
           ? error.message
-          : "Failed to read e2 storage usage.",
-      appTracked,
+          : "Failed to load storage status.",
+      appTracked: emptyTracked,
     };
   }
 }

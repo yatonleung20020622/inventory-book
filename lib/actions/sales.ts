@@ -194,7 +194,12 @@ const listingInclude = {
 } as const;
 
 export async function listSharedSaleListings(): Promise<SaleListingRecord[]> {
-  const userId = await requireUserId();
+  const session = await auth();
+  // Prefetch/instant validation may run without a session — return empty, don't throw.
+  if (!session?.user?.id) {
+    return [];
+  }
+  const userId = session.user.id;
   const listings = await prisma.saleListing.findMany({
     include: listingInclude,
     orderBy: { createdAt: "desc" },
