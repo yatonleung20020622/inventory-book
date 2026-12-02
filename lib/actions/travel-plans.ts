@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import {
+  deleteAllTravelPlanImagesFromStorage,
+  listTravelPlanImages,
+  type TravelPlanImageRecord,
+} from "@/lib/actions/travel-plan-images";
 import { prisma } from "@/lib/prisma";
 import type { TravelPlanItemStatus } from "@/lib/generated/prisma/enums";
 
@@ -46,6 +51,7 @@ export type TravelPlanRecord = {
   endDate: string;
   notes: string;
   items: TravelPlanItemRecord[];
+  images: TravelPlanImageRecord[];
   createdAt: string;
   updatedAt: string;
 };
@@ -150,6 +156,13 @@ export async function getTravelPlan(
     },
   });
   if (!row) return null;
+  let images: TravelPlanImageRecord[] = [];
+  try {
+    images = await listTravelPlanImages(row.id);
+  } catch {
+    // Storage misconfigured or signing failed — still show the plan.
+    images = [];
+  }
   return {
     id: row.id,
     title: row.title,
@@ -158,6 +171,7 @@ export async function getTravelPlan(
     endDate: row.endDate,
     notes: row.notes,
     items: row.items.map(toItemRecord),
+    images,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -211,10 +225,15 @@ export async function deleteTravelPlan(
 ): Promise<TravelPlanActionResult> {
   try {
     await requireLogin();
-    const result = await prisma.travelPlan.deleteMany({ where: { id } });
-    if (result.count === 0) {
+    const existing = await prisma.travelPlan.findFirst({
+      where: { id },
+      select: { id: true },
+    });
+    if (!existing) {
       return { ok: false, message: "Plan not found." };
     }
+    await deleteAllTravelPlanImagesFromStorage(id);
+    await prisma.travelPlan.delete({ where: { id } });
     revalidatePlans();
     return { ok: true, message: "Plan deleted." };
   } catch {

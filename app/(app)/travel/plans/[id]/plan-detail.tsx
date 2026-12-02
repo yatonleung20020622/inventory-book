@@ -5,6 +5,7 @@ import {
   EditOutlined,
   ExportOutlined,
   PlusOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import {
   App,
@@ -20,12 +21,18 @@ import {
   Table,
   Tag,
   Typography,
+  Upload,
 } from "antd";
+import type { UploadProps } from "antd";
 import dayjs from "dayjs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { TableFrame } from "@/components/table-frame";
+import {
+  deleteTravelPlanImage,
+  uploadTravelPlanImage,
+} from "@/lib/actions/travel-plan-images";
 import {
   deleteTravelPlanItem,
   upsertTravelPlan,
@@ -220,6 +227,44 @@ export function TravelPlanDetail({ plan }: { plan: TravelPlanRecord }) {
     });
   }
 
+  function onDeleteImage(id: string) {
+    startTransition(async () => {
+      const result = await deleteTravelPlanImage(id);
+      if (!result.ok) {
+        message.error(result.message);
+        return;
+      }
+      message.success(result.message);
+      router.refresh();
+    });
+  }
+
+  const uploadProps: UploadProps = {
+    accept: "image/jpeg,image/png,image/webp,image/gif",
+    showUploadList: false,
+    multiple: true,
+    customRequest: async ({ file, onError, onSuccess }) => {
+      try {
+        const formData = new FormData();
+        formData.append("file", file as File);
+        const result = await uploadTravelPlanImage(plan.id, formData);
+        if (!result.ok) {
+          message.error(result.message);
+          onError?.(new Error(result.message));
+          return;
+        }
+        message.success(result.message);
+        onSuccess?.(result);
+        router.refresh();
+      } catch (error) {
+        const err =
+          error instanceof Error ? error : new Error("Upload failed.");
+        message.error(err.message);
+        onError?.(err);
+      }
+    },
+  };
+
   return (
     <div>
       <div style={{ marginBottom: 16 }}>
@@ -270,6 +315,106 @@ export function TravelPlanDetail({ plan }: { plan: TravelPlanRecord }) {
           </Button>
         </Space>
       </div>
+
+      <section
+        style={{
+          marginBottom: 24,
+          padding: 16,
+          border: "1px solid var(--border-color)",
+          borderRadius: 8,
+          background: "var(--card-bg)",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 12,
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginBottom: 12,
+          }}
+        >
+          <div>
+            <h3 style={{ margin: 0, fontSize: 16 }}>Photos</h3>
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              Private gallery for this plan ({plan.images.length})
+            </Typography.Text>
+          </div>
+          <Upload {...uploadProps}>
+            <Button icon={<UploadOutlined />} loading={pending}>
+              Upload photos
+            </Button>
+          </Upload>
+        </div>
+
+        {plan.images.length === 0 ? (
+          <Typography.Text type="secondary">
+            No photos yet. Upload JPEG, PNG, WebP, or GIF (max 8 MB).
+          </Typography.Text>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))",
+              gap: 12,
+            }}
+          >
+            {plan.images.map((image) => (
+              <div
+                key={image.id}
+                style={{
+                  border: "1px solid var(--border-color)",
+                  borderRadius: 8,
+                  overflow: "hidden",
+                  background: "var(--page-bg)",
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image.url}
+                  alt={image.fileName}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    height: 120,
+                    objectFit: "cover",
+                  }}
+                />
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "6px 8px",
+                  }}
+                >
+                  <Typography.Text
+                    ellipsis
+                    style={{ fontSize: 12, flex: 1, minWidth: 0 }}
+                    title={image.fileName}
+                  >
+                    {image.fileName}
+                  </Typography.Text>
+                  <Popconfirm
+                    title="Delete this photo?"
+                    onConfirm={() => onDeleteImage(image.id)}
+                  >
+                    <Button
+                      type="text"
+                      size="small"
+                      danger
+                      icon={<DeleteOutlined />}
+                      aria-label={`Delete ${image.fileName}`}
+                    />
+                  </Popconfirm>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div
         role="group"
