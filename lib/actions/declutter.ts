@@ -24,6 +24,7 @@ export type DeclutterListingRecord = {
   price: string;
   locationNote: string;
   contactNote: string;
+  forWhom: string;
   status: DeclutterStatus;
   sortOrder: number;
   categoryId: string | null;
@@ -89,6 +90,7 @@ async function toListingRecord(row: {
   price: string;
   locationNote: string;
   contactNote: string;
+  forWhom: string;
   status: DeclutterStatus;
   sortOrder: number;
   categoryId: string | null;
@@ -115,6 +117,7 @@ async function toListingRecord(row: {
     price: row.price,
     locationNote: row.locationNote,
     contactNote: row.contactNote,
+    forWhom: row.forWhom,
     status: row.status,
     sortOrder: row.sortOrder,
     categoryId: row.categoryId,
@@ -164,7 +167,8 @@ export async function listPublicDeclutterListings(): Promise<
     include: listingInclude,
     orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
   });
-  return Promise.all(rows.map(toListingRecord));
+  const listings = await Promise.all(rows.map(toListingRecord));
+  return listings.map((listing) => ({ ...listing, forWhom: "" }));
 }
 
 /** Public: single listing; null if missing or HIDDEN. */
@@ -177,7 +181,9 @@ export async function getPublicDeclutterListing(
     where: { id: trimmed, status: { in: PUBLIC_STATUSES } },
     include: listingInclude,
   });
-  return row ? toListingRecord(row) : null;
+  if (!row) return null;
+  const listing = await toListingRecord(row);
+  return { ...listing, forWhom: "" };
 }
 
 /** Admin: all listings including HIDDEN. */
@@ -198,6 +204,7 @@ export async function upsertDeclutterListing(input: {
   price: string;
   locationNote: string;
   contactNote: string;
+  forWhom?: string;
   status: string;
   sortOrder: number;
   categoryId?: string | null;
@@ -227,6 +234,10 @@ export async function upsertDeclutterListing(input: {
       price: input.price.trim(),
       locationNote: input.locationNote.trim(),
       contactNote: input.contactNote.trim(),
+      forWhom:
+        status === "RESERVED" || status === "GONE"
+          ? (input.forWhom ?? "").trim()
+          : "",
       status,
       sortOrder: Number.isFinite(input.sortOrder) ? input.sortOrder : 0,
       categoryId,

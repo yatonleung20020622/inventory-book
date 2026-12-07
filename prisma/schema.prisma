@@ -407,6 +407,7 @@ model DeclutterListing {
   price        String                  @default("")
   locationNote String                  @default("")
   contactNote  String                  @default("")
+  forWhom      String                  @default("") @map("for_whom")
   status       DeclutterStatus         @default(AVAILABLE)
   sortOrder    Int                     @default(0)
   categoryId   String?

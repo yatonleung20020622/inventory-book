@@ -43,6 +43,7 @@ type ListingFormValues = {
   price: string;
   locationNote: string;
   contactNote: string;
+  forWhom: string;
   status: DeclutterListingRecord["status"];
   sortOrder: number;
   categoryId?: string | null;
@@ -67,6 +68,7 @@ const emptyFormValues: ListingFormValues = {
   price: "",
   locationNote: "",
   contactNote: "",
+  forWhom: "",
   status: "AVAILABLE",
   sortOrder: 0,
   categoryId: null,
@@ -98,6 +100,7 @@ export function DeclutterCmsManager({
   const [editing, setEditing] = useState<DeclutterListingRecord | null>(null);
   const [pendingFileList, setPendingFileList] = useState<UploadFile[]>([]);
   const [form] = Form.useForm<ListingFormValues>();
+  const status = Form.useWatch("status", form);
 
   useEffect(() => {
     if (!open) return;
@@ -110,6 +113,7 @@ export function DeclutterCmsManager({
         price: editing.price,
         locationNote: editing.locationNote,
         contactNote: editing.contactNote,
+        forWhom: editing.forWhom,
         status: editing.status,
         sortOrder: editing.sortOrder,
         categoryId: editing.categoryId,
@@ -149,6 +153,7 @@ export function DeclutterCmsManager({
         price: values.price ?? "",
         locationNote: values.locationNote ?? "",
         contactNote: values.contactNote ?? "",
+        forWhom: values.forWhom ?? "",
         status: values.status,
         sortOrder: values.sortOrder ?? 0,
         categoryId: values.categoryId ?? null,
@@ -285,6 +290,19 @@ export function DeclutterCmsManager({
                     ?.label ?? status}
                 </Tag>
               ),
+            },
+            {
+              title: "For whom",
+              dataIndex: "forWhom",
+              width: 160,
+              ellipsis: true,
+              render: (value: string, row) =>
+                (row.status === "RESERVED" || row.status === "GONE") &&
+                value.trim() ? (
+                  value
+                ) : (
+                  <span style={{ opacity: 0.45 }}>-</span>
+                ),
             },
             {
               title: "Order",
@@ -455,6 +473,20 @@ export function DeclutterCmsManager({
             >
               <Select options={[...STATUS_OPTIONS]} />
             </Form.Item>
+            {status === "RESERVED" || status === "GONE" ? (
+              <Form.Item
+                label="For whom"
+                name="forWhom"
+                style={{ flex: 1, minWidth: 180 }}
+                extra={
+                  status === "RESERVED"
+                    ? "Who it is reserved for"
+                    : "Who it went to"
+                }
+              >
+                <Input placeholder="Name" maxLength={120} />
+              </Form.Item>
+            ) : null}
             <Form.Item
               label="Category"
               name="categoryId"

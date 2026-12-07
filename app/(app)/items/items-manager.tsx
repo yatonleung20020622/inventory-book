@@ -17,6 +17,7 @@ import {
   Divider,
   Dropdown,
   Form,
+  Image,
   Input,
   Modal,
   Pagination,
@@ -842,33 +843,19 @@ export function ItemsManager({
                     >
                       <div style={{ minWidth: 0, flex: 1 }}>
                         {record.coverUrl ? (
-                          <button
-                            type="button"
-                            onClick={() => openPhotos(record)}
-                            aria-label={`Photos for ${record.name}`}
-                            style={{
-                              border: 0,
-                              padding: 0,
-                              marginBottom: 8,
-                              background: "none",
-                              cursor: "pointer",
-                              lineHeight: 0,
-                            }}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
+                          <div style={{ marginBottom: 8, lineHeight: 0 }}>
+                            <Image
                               src={record.coverUrl}
-                              alt=""
+                              alt={record.name}
+                              width={72}
+                              height={72}
                               style={{
-                                width: 72,
-                                height: 72,
                                 objectFit: "cover",
                                 borderRadius: 8,
                                 border: "1px solid var(--border-color)",
-                                display: "block",
                               }}
                             />
-                          </button>
+                          </div>
                         ) : null}
                         <Space size={6} wrap style={{ marginBottom: 8 }}>
                           {record.notice.trim() ? (
@@ -1010,32 +997,17 @@ export function ItemsManager({
                     align: "center",
                     render: (url: string | null, record) =>
                       url ? (
-                        <button
-                          type="button"
-                          onClick={() => openPhotos(record)}
-                          aria-label={`Photos for ${record.name}`}
+                        <Image
+                          src={url}
+                          alt={record.name}
+                          width={44}
+                          height={44}
                           style={{
-                            border: 0,
-                            padding: 0,
-                            background: "none",
-                            cursor: "pointer",
-                            lineHeight: 0,
+                            objectFit: "cover",
+                            borderRadius: 6,
+                            border: "1px solid var(--border-color)",
                           }}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={url}
-                            alt=""
-                            style={{
-                              width: 44,
-                              height: 44,
-                              objectFit: "cover",
-                              borderRadius: 6,
-                              border: "1px solid var(--border-color)",
-                              display: "block",
-                            }}
-                          />
-                        </button>
+                        />
                       ) : (
                         <span style={{ opacity: 0.45 }}>-</span>
                       ),
