@@ -185,9 +185,9 @@ export function ItemFormModal({
   ).map((brand) => ({ value: brand }));
 
   function handleFinish(values: ItemFormValues) {
-    const files = pendingFileList
-      .map((entry) => entry.originFileObj)
-      .filter((file): file is File => file instanceof File);
+    const files = pendingFileList.flatMap((entry): File[] =>
+      entry.originFileObj ? [entry.originFileObj] : [],
+    );
     onSubmit(values, files);
   }
 

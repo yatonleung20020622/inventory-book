@@ -140,9 +140,9 @@ export function DeclutterCmsManager({
   }
 
   function onSubmit(values: ListingFormValues) {
-    const pendingFiles = pendingFileList
-      .map((entry) => entry.originFileObj)
-      .filter((file): file is File => file instanceof File);
+    const pendingFiles = pendingFileList.flatMap((entry): File[] =>
+      entry.originFileObj ? [entry.originFileObj] : [],
+    );
 
     startTransition(async () => {
       const result = await upsertDeclutterListing({

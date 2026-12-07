@@ -26,6 +26,7 @@ import {
   type ItemDispositionInput,
   type WorkingCondition,
 } from "@/lib/item-disposition";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export type ItemCategorySummary = {
@@ -331,11 +332,11 @@ const itemInclude = {
     select: { images: true },
   },
   images: {
-    orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     take: 1,
     select: { objectKey: true },
   },
-} as const;
+} satisfies Prisma.ItemInclude;
 
 function listItemsWhere(userId: string, filter: ItemListFilter) {
   if (filter === "all") {

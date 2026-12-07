@@ -8,6 +8,7 @@ import {
   type DeclutterImageRecord,
 } from "@/lib/actions/declutter-images";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import type { DeclutterStatus } from "@/lib/generated/prisma/enums";
 
 export type DeclutterCategorySummary = {
@@ -49,7 +50,7 @@ const listingInclude = {
     select: { id: true, name: true, color: true },
   },
   images: {
-    orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
       listingId: true,
@@ -61,7 +62,7 @@ const listingInclude = {
       createdAt: true,
     },
   },
-} as const;
+} satisfies Prisma.DeclutterListingInclude;
 
 async function requireAdmin() {
   const session = await auth();

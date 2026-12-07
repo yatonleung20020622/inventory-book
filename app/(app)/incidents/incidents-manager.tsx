@@ -101,7 +101,8 @@ export function IncidentsManager({
   }
 
   function onSubmit(values: IncidentFormValues) {
-    if (!values.when) {
+    const when = values.when;
+    if (!when) {
       message.error("Pick a future date.");
       return;
     }
@@ -112,10 +113,10 @@ export function IncidentsManager({
         title: values.title,
         description: values.description ?? "",
         precision: values.precision,
-        year: values.when.year(),
+        year: when.year(),
         month:
-          values.precision === "YEAR" ? null : values.when.month() + 1,
-        day: values.precision === "DATE" ? values.when.date() : null,
+          values.precision === "YEAR" ? null : when.month() + 1,
+        day: values.precision === "DATE" ? when.date() : null,
       });
       if (!result.ok) {
         message.error(result.message);
