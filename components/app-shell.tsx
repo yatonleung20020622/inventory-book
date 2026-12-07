@@ -2,6 +2,7 @@
 
 import {
   AppstoreOutlined,
+  CloudServerOutlined,
   CompassOutlined,
   DashboardOutlined,
   DeleteOutlined,
@@ -50,6 +51,12 @@ const dashboardNavItem = {
   key: "/dashboard",
   icon: <DashboardOutlined />,
   label: "Dashboard",
+};
+
+const storageNavItem = {
+  key: "/dashboard/storage",
+  icon: <CloudServerOutlined />,
+  label: "iDrive e2",
 };
 
 const trainingNavItems = [
@@ -152,10 +159,16 @@ function buildNavItems(role: "USER" | "ADMIN") {
   // Admin: Dashboard → CV → Declutter → Training → Exercises → …
   // Others: Dashboard → Training → Exercises → …
   if (role !== "ADMIN") {
-    return [dashboardNavItem, ...trainingNavItems, ...restNavItems];
+    return [
+      dashboardNavItem,
+      storageNavItem,
+      ...trainingNavItems,
+      ...restNavItems,
+    ];
   }
   return [
     dashboardNavItem,
+    storageNavItem,
     cvCmsNavItem,
     declutterNavItem,
     ...trainingNavItems,
@@ -247,9 +260,9 @@ function SideNav({
                 </Link>
               ),
             };
-            // Group breaks: Dashboard | CV | Declutter | Training | Travel | Selling | Items… | Users
+            // Group breaks: Dashboard+Storage | CV | Declutter | Training | Travel | Selling | Items… | Users
             if (
-              item.key === "/dashboard" ||
+              item.key === "/dashboard/storage" ||
               item.key === "/admin/cv" ||
               item.key === "/admin/declutter" ||
               item.key === "/training/exercises" ||
