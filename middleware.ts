@@ -19,6 +19,8 @@ export const config = {
     "/location-history/:path*",
     "/travel",
     "/travel/:path*",
+    "/incidents",
+    "/incidents/:path*",
     "/sales",
     "/sales/:path*",
     "/profile/:path*",

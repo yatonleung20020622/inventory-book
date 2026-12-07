@@ -247,8 +247,27 @@ export function DeclutterBrowse({
                     padding: "16px 18px",
                     textDecoration: "none",
                     color: "inherit",
+                    display: "flex",
+                    gap: 14,
+                    alignItems: "center",
                   }}
                 >
+                  {listing.coverUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={listing.coverUrl}
+                      alt=""
+                      style={{
+                        width: 72,
+                        height: 72,
+                        objectFit: "cover",
+                        borderRadius: 8,
+                        flexShrink: 0,
+                        background: "var(--dc-rule)",
+                      }}
+                    />
+                  ) : null}
+                  <div style={{ minWidth: 0, flex: 1 }}>
                   <h2
                     style={{
                       margin: 0,
@@ -294,6 +313,7 @@ export function DeclutterBrowse({
                         {listing.category.name}
                       </span>
                     ) : null}
+                  </div>
                   </div>
                 </Link>
                 <div

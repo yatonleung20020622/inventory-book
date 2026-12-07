@@ -30,7 +30,7 @@ export function EditItemButton({
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  function onSubmit(values: ItemFormValues) {
+  function onSubmit(values: ItemFormValues, _pendingFiles: File[]) {
     startTransition(async () => {
       const result = await updateItem({
         id: item.id,

@@ -112,9 +112,8 @@ export function ItemRelations({
           onConfirm={() => onDelete(relation.id)}
         >
           <Button
-            type="text"
+            type="link"
             danger
-            size="small"
             icon={<DeleteOutlined />}
             aria-label="Remove relation"
             loading={pending}

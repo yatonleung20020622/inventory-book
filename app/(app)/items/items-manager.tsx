@@ -18,6 +18,7 @@ import {
   Dropdown,
   Form,
   Input,
+  Modal,
   Pagination,
   Popconfirm,
   Select,
@@ -30,6 +31,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { CategoryTag } from "@/components/category-tag";
+import { ItemImagesPanel } from "@/components/item-images-panel";
 import { MajorColorSwatch } from "@/components/major-color-swatch";
 import { PageCardless } from "@/components/page-above-card";
 import { TableFrame } from "@/components/table-frame";
@@ -51,6 +53,7 @@ import {
   workingConditionLabel,
 } from "@/lib/item-disposition";
 import { isFreeSalePrice } from "@/lib/sale-price";
+import { uploadItemImagesWithCompression } from "@/lib/upload-item-images-client";
 import { ItemCsvUpdateModal } from "./item-csv-update-modal";
 import {
   ItemDisposeModal,
@@ -207,6 +210,8 @@ export function ItemsManager({
   const [editing, setEditing] = useState<ItemRecord | null>(null);
   const [disposeOpen, setDisposeOpen] = useState(false);
   const [disposing, setDisposing] = useState<ItemRecord | null>(null);
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const [photosItem, setPhotosItem] = useState<ItemRecord | null>(null);
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const [draftFilters, setDraftFilters] = useState<ItemFilters>(emptyFilters);
@@ -265,6 +270,16 @@ export function ItemsManager({
     setDisposing(null);
   }
 
+  function openPhotos(item: ItemRecord) {
+    setPhotosItem(item);
+    setPhotosOpen(true);
+  }
+
+  function closePhotos() {
+    setPhotosOpen(false);
+    setPhotosItem(null);
+  }
+
   function onDisposeSubmit(values: ItemDisposeFormValues) {
     if (!disposing) return;
     startTransition(async () => {
@@ -288,7 +303,7 @@ export function ItemsManager({
     });
   }
 
-  function onSubmit(values: ItemFormValues) {
+  function onSubmit(values: ItemFormValues, pendingFiles: File[]) {
     startTransition(async () => {
       const payload = {
         name: values.name,
@@ -317,7 +332,24 @@ export function ItemsManager({
         return;
       }
 
-      message.success(result.message);
+      if (!editing && result.itemId && pendingFiles.length > 0) {
+        const uploadResult = await uploadItemImagesWithCompression(
+          result.itemId,
+          pendingFiles,
+        );
+        if (uploadResult.failed > 0) {
+          message.warning(
+            `${result.message} Uploaded ${uploadResult.uploaded}/${pendingFiles.length} photos.`,
+          );
+        } else {
+          message.success(
+            `${result.message} Uploaded ${uploadResult.uploaded} photo${uploadResult.uploaded === 1 ? "" : "s"}.`,
+          );
+        }
+      } else {
+        message.success(result.message);
+      }
+
       closeModal();
       router.refresh();
     });
@@ -809,6 +841,35 @@ export function ItemsManager({
                       }}
                     >
                       <div style={{ minWidth: 0, flex: 1 }}>
+                        {record.coverUrl ? (
+                          <button
+                            type="button"
+                            onClick={() => openPhotos(record)}
+                            aria-label={`Photos for ${record.name}`}
+                            style={{
+                              border: 0,
+                              padding: 0,
+                              marginBottom: 8,
+                              background: "none",
+                              cursor: "pointer",
+                              lineHeight: 0,
+                            }}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={record.coverUrl}
+                              alt=""
+                              style={{
+                                width: 72,
+                                height: 72,
+                                objectFit: "cover",
+                                borderRadius: 8,
+                                border: "1px solid var(--border-color)",
+                                display: "block",
+                              }}
+                            />
+                          </button>
+                        ) : null}
                         <Space size={6} wrap style={{ marginBottom: 8 }}>
                           {record.notice.trim() ? (
                             <span
@@ -858,6 +919,11 @@ export function ItemsManager({
                           <span>{record.locationName || "No location"}</span>
                           <span>
                             {record.quantity} {record.unit}
+                          </span>
+                          <span>
+                            {record.imageCount > 0
+                              ? `${record.imageCount} photo${record.imageCount === 1 ? "" : "s"}`
+                              : "No photos"}
                           </span>
                           {record.brand.trim() ? (
                             <span>{record.brand}</span>
@@ -936,6 +1002,44 @@ export function ItemsManager({
                 }}
                 scroll={{ x: 1480 }}
                 columns={[
+                  {
+                    title: "Photo",
+                    dataIndex: "coverUrl",
+                    fixed: "left",
+                    width: 76,
+                    align: "center",
+                    render: (url: string | null, record) =>
+                      url ? (
+                        <button
+                          type="button"
+                          onClick={() => openPhotos(record)}
+                          aria-label={`Photos for ${record.name}`}
+                          style={{
+                            border: 0,
+                            padding: 0,
+                            background: "none",
+                            cursor: "pointer",
+                            lineHeight: 0,
+                          }}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={url}
+                            alt=""
+                            style={{
+                              width: 44,
+                              height: 44,
+                              objectFit: "cover",
+                              borderRadius: 6,
+                              border: "1px solid var(--border-color)",
+                              display: "block",
+                            }}
+                          />
+                        </button>
+                      ) : (
+                        <span style={{ opacity: 0.45 }}>-</span>
+                      ),
+                  },
                   {
                     title: "Name",
                     dataIndex: "name",
@@ -1076,7 +1180,7 @@ export function ItemsManager({
                   {
                     title: "Actions",
                     key: "actions",
-                    width: 148,
+                    width: 180,
                     fixed: "right",
                     render: (_, record) => renderItemActions(record),
                   },
@@ -1106,6 +1210,23 @@ export function ItemsManager({
         onCancel={closeDispose}
         onSubmit={onDisposeSubmit}
       />
+
+      <Modal
+        title={photosItem ? `Photos · ${photosItem.name}` : "Photos"}
+        open={photosOpen}
+        onCancel={closePhotos}
+        footer={null}
+        width={720}
+        destroyOnHidden
+      >
+        {photosItem ? (
+          <ItemImagesPanel
+            itemId={photosItem.id}
+            itemName={photosItem.name}
+            compact
+          />
+        ) : null}
+      </Modal>
 
       <ItemCsvUpdateModal
         open={updateModalOpen}

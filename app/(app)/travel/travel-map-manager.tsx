@@ -408,25 +408,27 @@ export function TravelMapManager({ places, groups }: TravelMapManagerProps) {
                     <Typography.Text strong>
                       {formatVisitDate(visit.visitedAt)}
                     </Typography.Text>
-                    <Space size={4}>
+                    <Space size={0}>
                       <Button
-                        size="small"
-                        type="text"
+                        type="link"
                         icon={<EditOutlined />}
+                        aria-label="Edit visit"
                         onClick={() =>
                           setVisitModal({ mode: "edit", visit })
                         }
                       />
                       <Popconfirm
                         title="Delete this visit?"
+                        okText="Delete"
+                        cancelText="Cancel"
                         onConfirm={() => onDeleteVisit(visit.id)}
                         okButtonProps={{ danger: true, loading: pending }}
                       >
                         <Button
-                          size="small"
-                          type="text"
+                          type="link"
                           danger
                           icon={<DeleteOutlined />}
+                          aria-label="Delete visit"
                         />
                       </Popconfirm>
                     </Space>

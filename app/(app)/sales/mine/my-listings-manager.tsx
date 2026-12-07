@@ -305,23 +305,25 @@ export function MyListingsManager({
                     {condition ? <span>{condition}</span> : null}
                     <span>{record.isVirtual ? "Virtual" : "Physical"}</span>
                   </div>
-                  <Space size={4}>
+                  <Space size={0}>
                     <Button
-                      size="small"
+                      type="link"
                       icon={<EditOutlined />}
                       onClick={() => openEdit(record)}
-                    >
-                      Edit
-                    </Button>
+                      aria-label="Edit post"
+                    />
                     <Popconfirm
                       title="Remove this post?"
                       okText="Remove"
                       cancelText="Cancel"
                       onConfirm={() => onDelete(record.id)}
                     >
-                      <Button size="small" danger icon={<DeleteOutlined />}>
-                        Remove
-                      </Button>
+                      <Button
+                        type="link"
+                        danger
+                        icon={<DeleteOutlined />}
+                        aria-label="Remove post"
+                      />
                     </Popconfirm>
                   </Space>
                 </div>

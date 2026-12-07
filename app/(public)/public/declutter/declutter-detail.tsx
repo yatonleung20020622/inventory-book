@@ -89,6 +89,34 @@ export function DeclutterDetail({
         <DeclutterLikeButton listingId={listing.id} />
       </header>
 
+      {listing.images.length > 0 ? (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))",
+            gap: 12,
+            marginBottom: 28,
+          }}
+        >
+          {listing.images.map((image) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={image.id}
+              src={image.url}
+              alt={image.fileName}
+              style={{
+                width: "100%",
+                aspectRatio: "1",
+                objectFit: "cover",
+                borderRadius: 12,
+                border: "1px solid var(--dc-rule)",
+                background: "var(--dc-panel)",
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+
       <dl
         style={{
           display: "grid",

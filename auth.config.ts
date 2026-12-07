@@ -44,6 +44,7 @@ export const authConfig = {
         pathname.startsWith("/location-history") ||
         pathname.startsWith("/travel") ||
         pathname.startsWith("/training") ||
+        pathname.startsWith("/incidents") ||
         pathname.startsWith("/categories") ||
         pathname.startsWith("/sales") ||
         pathname.startsWith("/profile") ||

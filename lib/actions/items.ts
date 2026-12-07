@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { BOX_CONTAINS_TYPE, BOX_IN_TYPE } from "@/lib/box-relation";
+import { getPrivateObjectSignedUrl } from "@/lib/e2-s3";
 import { parseBoxItemsCsv } from "@/lib/csv/box-items-csv";
 import {
   buildItemsExportCsv,
@@ -70,6 +71,8 @@ export type ItemRecord = {
   lentTo: string;
   dueDate: string;
   custodyNotes: string;
+  imageCount: number;
+  coverUrl: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -156,6 +159,8 @@ type ItemRow = {
   categories?: { category: { id: string; name: string; color: string } }[];
   saleListings?: { id: string; salePrice: string }[];
   disposition?: DispositionRow;
+  _count?: { images: number };
+  images?: { objectKey: string }[];
   createdAt: Date;
   updatedAt: Date;
 };
@@ -271,9 +276,25 @@ function toItemRecord(item: ItemRow): ItemRecord {
     lentTo: disposition.lentTo,
     dueDate: disposition.dueDate,
     custodyNotes: disposition.custodyNotes,
+    imageCount: item._count?.images ?? 0,
+    coverUrl: null,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   };
+}
+
+async function attachCoverUrl(item: ItemRow): Promise<ItemRecord> {
+  const record = toItemRecord(item);
+  const objectKey = item.images?.[0]?.objectKey;
+  if (!objectKey) return record;
+  try {
+    return {
+      ...record,
+      coverUrl: await getPrivateObjectSignedUrl(objectKey),
+    };
+  } catch {
+    return record;
+  }
 }
 
 const itemInclude = {
@@ -305,6 +326,14 @@ const itemInclude = {
       dueDate: true,
       custodyNotes: true,
     },
+  },
+  _count: {
+    select: { images: true },
+  },
+  images: {
+    orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
+    take: 1,
+    select: { objectKey: true },
   },
 } as const;
 
@@ -416,7 +445,7 @@ export async function listItems(
     include: itemInclude,
     orderBy: { createdAt: "desc" },
   });
-  return items.map(toItemRecord);
+  return Promise.all(items.map(attachCoverUrl));
 }
 
 export async function getItem(id: string): Promise<ItemRecord | null> {
@@ -425,7 +454,7 @@ export async function getItem(id: string): Promise<ItemRecord | null> {
     where: { id, userId },
     include: itemInclude,
   });
-  return item ? toItemRecord(item) : null;
+  return item ? attachCoverUrl(item) : null;
 }
 
 export async function createItem(input: {
@@ -882,13 +911,20 @@ export async function updateItem(input: {
 export async function deleteItem(id: string): Promise<ItemActionResult> {
   try {
     const userId = await requireUserId();
-    const result = await prisma.item.deleteMany({
+    const existing = await prisma.item.findFirst({
       where: { id, userId },
+      select: { id: true },
     });
-
-    if (result.count === 0) {
+    if (!existing) {
       return { ok: false, message: "Item not found." };
     }
+
+    const { deleteAllItemImagesFromStorage } = await import(
+      "@/lib/actions/item-images"
+    );
+    await deleteAllItemImagesFromStorage(id);
+
+    await prisma.item.delete({ where: { id } });
 
     revalidatePath("/items");
     revalidatePath("/dashboard");

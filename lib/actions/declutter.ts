@@ -2,6 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import {
+  deleteAllDeclutterListingImagesFromStorage,
+  signDeclutterImageRows,
+  type DeclutterImageRecord,
+} from "@/lib/actions/declutter-images";
 import { prisma } from "@/lib/prisma";
 import type { DeclutterStatus } from "@/lib/generated/prisma/enums";
 
@@ -23,6 +28,9 @@ export type DeclutterListingRecord = {
   sortOrder: number;
   categoryId: string | null;
   category: DeclutterCategorySummary | null;
+  images: DeclutterImageRecord[];
+  imageCount: number;
+  coverUrl: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -38,6 +46,19 @@ const PUBLIC_STATUSES: DeclutterStatus[] = ["AVAILABLE", "RESERVED", "GONE"];
 const listingInclude = {
   category: {
     select: { id: true, name: true, color: true },
+  },
+  images: {
+    orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
+    select: {
+      id: true,
+      listingId: true,
+      objectKey: true,
+      fileName: true,
+      contentType: true,
+      sizeBytes: true,
+      sortOrder: true,
+      createdAt: true,
+    },
   },
 } as const;
 
@@ -60,7 +81,7 @@ function revalidateDeclutter(id?: string) {
   }
 }
 
-function toListingRecord(row: {
+async function toListingRecord(row: {
   id: string;
   title: string;
   description: string;
@@ -74,7 +95,18 @@ function toListingRecord(row: {
   createdAt: Date;
   updatedAt: Date;
   category: DeclutterCategorySummary | null;
-}): DeclutterListingRecord {
+  images: Array<{
+    id: string;
+    listingId: string;
+    objectKey: string;
+    fileName: string;
+    contentType: string;
+    sizeBytes: number;
+    sortOrder: number;
+    createdAt: Date;
+  }>;
+}): Promise<DeclutterListingRecord> {
+  const images = await signDeclutterImageRows(row.images);
   return {
     id: row.id,
     title: row.title,
@@ -87,6 +119,9 @@ function toListingRecord(row: {
     sortOrder: row.sortOrder,
     categoryId: row.categoryId,
     category: row.category,
+    images,
+    imageCount: images.length,
+    coverUrl: images[0]?.url ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -129,7 +164,7 @@ export async function listPublicDeclutterListings(): Promise<
     include: listingInclude,
     orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
   });
-  return rows.map(toListingRecord);
+  return Promise.all(rows.map(toListingRecord));
 }
 
 /** Public: single listing; null if missing or HIDDEN. */
@@ -152,7 +187,7 @@ export async function listDeclutterListings(): Promise<DeclutterListingRecord[]>
     include: listingInclude,
     orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
   });
-  return rows.map(toListingRecord);
+  return Promise.all(rows.map(toListingRecord));
 }
 
 export async function upsertDeclutterListing(input: {
@@ -233,6 +268,7 @@ export async function deleteDeclutterListing(
     if (!existing) {
       return { ok: false, message: "Listing not found." };
     }
+    await deleteAllDeclutterListingImagesFromStorage(id);
     await prisma.declutterListing.delete({ where: { id } });
     revalidateDeclutter(id);
     return { ok: true, message: "Listing deleted." };

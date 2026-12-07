@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { listCategories } from "@/lib/actions/categories";
@@ -6,6 +7,7 @@ import { listLocations } from "@/lib/actions/locations";
 import { ItemsManager } from "./items-manager";
 
 async function ItemsContent() {
+  await connection();
   const [items, locations, categories] = await Promise.all([
     listItems("active"),
     listLocations(),

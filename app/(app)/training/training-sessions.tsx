@@ -2,6 +2,7 @@
 
 import {
   DeleteOutlined,
+  EyeOutlined,
   ThunderboltOutlined,
 } from "@ant-design/icons";
 import {
@@ -175,23 +176,28 @@ export function TrainingSessionsManager({
             {
               title: "Actions",
               key: "actions",
-              width: 160,
+              width: 100,
               render: (_: unknown, row: TrainSessionListItem) => (
-                <Space>
+                <Space size={0}>
                   <Link href={`/training/session/${row.id}`}>
-                    <Button size="small" type="primary">
-                      Open
-                    </Button>
+                    <Button
+                      type="link"
+                      icon={<EyeOutlined />}
+                      aria-label="Open session"
+                    />
                   </Link>
                   <Popconfirm
                     title="Delete this session?"
+                    okText="Delete"
+                    cancelText="Cancel"
                     onConfirm={() => onDelete(row.id)}
                   >
                     <Button
-                      size="small"
+                      type="link"
                       danger
                       icon={<DeleteOutlined />}
                       loading={pending}
+                      aria-label="Delete session"
                     />
                   </Popconfirm>
                 </Space>

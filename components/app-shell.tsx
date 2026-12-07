@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  AlertOutlined,
   AppstoreOutlined,
   CloudServerOutlined,
   CompassOutlined,
   DashboardOutlined,
+  DatabaseOutlined,
   DeleteOutlined,
+  HddOutlined,
   DisconnectOutlined,
   EnvironmentOutlined,
   ExportOutlined,
@@ -53,10 +56,22 @@ const dashboardNavItem = {
   label: "Dashboard",
 };
 
-const storageNavItem = {
-  key: "/dashboard/storage",
-  icon: <CloudServerOutlined />,
-  label: "iDrive e2",
+const storageNavGroup = {
+  key: "storage",
+  icon: <HddOutlined />,
+  label: "Storage",
+  children: [
+    {
+      key: "/dashboard/database",
+      icon: <DatabaseOutlined />,
+      label: "Database",
+    },
+    {
+      key: "/dashboard/storage",
+      icon: <CloudServerOutlined />,
+      label: "iDrive e2",
+    },
+  ],
 };
 
 const trainingNavItems = [
@@ -147,6 +162,24 @@ const declutterNavItem = {
   label: "Declutter CMS",
 };
 
+const incidentNavGroup = {
+  key: "incidents",
+  icon: <AlertOutlined />,
+  label: "Incidents",
+  children: [
+    {
+      key: "/incidents",
+      icon: <UnorderedListOutlined />,
+      label: "Manage",
+    },
+    {
+      key: "/incidents/board",
+      icon: <DashboardOutlined />,
+      label: "Board",
+    },
+  ],
+};
+
 const adminNavItems = [
   {
     key: "/admin/users",
@@ -155,26 +188,42 @@ const adminNavItems = [
   },
 ];
 
-function buildNavItems(role: "USER" | "ADMIN") {
-  // Admin: Dashboard → CV → Declutter → Training → Exercises → …
-  // Others: Dashboard → Training → Exercises → …
+type NavLeaf = {
+  key: string;
+  icon: ReactNode;
+  label: string;
+};
+
+type NavNode = NavLeaf & {
+  children?: NavLeaf[];
+};
+
+function buildNavItems(role: "USER" | "ADMIN"): NavNode[] {
+  // Admin: Dashboard → Storage → CV → Declutter → Incidents → Training → …
+  // Others: Dashboard → Storage → Incidents → Training → …
   if (role !== "ADMIN") {
     return [
       dashboardNavItem,
-      storageNavItem,
+      storageNavGroup,
+      incidentNavGroup,
       ...trainingNavItems,
       ...restNavItems,
     ];
   }
   return [
     dashboardNavItem,
-    storageNavItem,
+    storageNavGroup,
     cvCmsNavItem,
     declutterNavItem,
+    incidentNavGroup,
     ...trainingNavItems,
     ...restNavItems,
     ...adminNavItems,
   ];
+}
+
+function leafNavItems(items: NavNode[]): NavLeaf[] {
+  return items.flatMap((item) => (item.children ? item.children : [item]));
 }
 
 function SideNav({
@@ -192,9 +241,34 @@ function SideNav({
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
-  const profileActive = selectedKey === "/profile";
+  const pathname = usePathname();
+  const profileActive =
+    pathname === "/profile" || pathname.startsWith("/profile/");
   const displayName = username.trim() || "Account";
   const navItems = buildNavItems(role);
+  const storageSectionActive =
+    selectedKey === "/dashboard/database" ||
+    selectedKey === "/dashboard/storage";
+  const incidentsSectionActive =
+    selectedKey === "/incidents" || selectedKey === "/incidents/board";
+  const [openKeys, setOpenKeys] = useState<string[]>([
+    ...(storageSectionActive ? ["storage"] : []),
+    ...(incidentsSectionActive ? ["incidents"] : []),
+  ]);
+
+  useEffect(() => {
+    if (!storageSectionActive && !incidentsSectionActive) return;
+    setOpenKeys((keys) => {
+      let next = keys;
+      if (storageSectionActive && !next.includes("storage")) {
+        next = [...next, "storage"];
+      }
+      if (incidentsSectionActive && !next.includes("incidents")) {
+        next = [...next, "incidents"];
+      }
+      return next;
+    });
+  }, [storageSectionActive, incidentsSectionActive]);
 
   // Drawer already shows "Inventory Book" in its header; skip the brand row there.
   const hideBrand = Boolean(onNavigate);
@@ -213,13 +287,14 @@ function SideNav({
         <div
           style={{
             height: 64,
-            margin: collapsed ? "0 8px" : "0 16px",
+            padding: collapsed ? "0 8px" : "0 16px",
             display: "flex",
             alignItems: "center",
             justifyContent: collapsed ? "center" : "flex-start",
             overflow: "hidden",
             whiteSpace: "nowrap",
             flexShrink: 0,
+            borderBottom: "1px solid rgba(255,255,255,0.12)",
           }}
         >
           <Link href="/dashboard" onClick={onNavigate}>
@@ -251,20 +326,39 @@ function SideNav({
           selectedKeys={
             selectedKey === "/profile" ? [] : selectedKey ? [selectedKey] : []
           }
+          openKeys={collapsed ? [] : openKeys}
+          onOpenChange={setOpenKeys}
           items={navItems.flatMap((item) => {
-            const menuItem = {
-              ...item,
-              label: (
-                <Link href={item.key} onClick={onNavigate}>
-                  {item.label}
-                </Link>
-              ),
-            };
-            // Group breaks: Dashboard+Storage | CV | Declutter | Training | Travel | Selling | Items… | Users
+            const menuItem = item.children
+              ? {
+                  key: item.key,
+                  icon: item.icon,
+                  label: item.label,
+                  children: item.children.map((child) => ({
+                    key: child.key,
+                    icon: child.icon,
+                    label: (
+                      <Link href={child.key} onClick={onNavigate}>
+                        {child.label}
+                      </Link>
+                    ),
+                  })),
+                }
+              : {
+                  key: item.key,
+                  icon: item.icon,
+                  label: (
+                    <Link href={item.key} onClick={onNavigate}>
+                      {item.label}
+                    </Link>
+                  ),
+                };
+            // Group breaks: Dashboard+Storage | CV | Declutter | Incidents | Training | Travel | Selling | Items… | Users
             if (
-              item.key === "/dashboard/storage" ||
+              item.key === "storage" ||
               item.key === "/admin/cv" ||
               item.key === "/admin/declutter" ||
+              item.key === "incidents" ||
               item.key === "/training/exercises" ||
               item.key === "/travel/plans" ||
               item.key === "/sales/mine" ||
@@ -293,47 +387,69 @@ function SideNav({
           background: "var(--sider-bg)",
         }}
       >
-        <Tooltip
-          title={email}
-          placement="right"
-          getPopupContainer={(trigger) =>
-            trigger.parentElement ?? document.body
-          }
-        >
-          <Link
-            href="/profile"
-            onClick={onNavigate}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: collapsed ? "center" : "flex-start",
-              gap: 10,
-              padding: collapsed ? "10px 0" : "10px 12px",
-              borderRadius: 8,
-              background: profileActive
-                ? "rgba(22, 119, 255, 0.85)"
-                : "transparent",
-              color: "#fff",
-              textDecoration: "none",
-              overflow: "hidden",
-            }}
-          >
-            <UserOutlined style={{ fontSize: 16, flexShrink: 0 }} />
-            {!collapsed ? (
-              <Text
+        <Tooltip title={email} placement="right">
+          <span style={{ display: "block", minWidth: 0 }}>
+            <Link
+              href="/profile"
+              onClick={onNavigate}
+              aria-current={profileActive ? "page" : undefined}
+              className={
+                profileActive
+                  ? "sider-profile-link sider-profile-link--active"
+                  : "sider-profile-link"
+              }
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: collapsed ? "center" : "flex-start",
+                gap: 10,
+                padding: collapsed ? "10px 0" : "10px 12px",
+                borderRadius: 8,
+                color: "#fff",
+                textDecoration: "none",
+                overflow: "hidden",
+                minWidth: 0,
+                background: profileActive
+                  ? "rgba(22, 119, 255, 0.85)"
+                  : undefined,
+              }}
+            >
+              <span
+                aria-hidden
                 style={{
-                  color: "#fff",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  flex: 1,
-                  minWidth: 0,
+                  width: 28,
+                  height: 28,
+                  borderRadius: "50%",
+                  background: "rgba(255,255,255,0.12)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  lineHeight: 1,
                 }}
               >
-                {displayName}
-              </Text>
-            ) : null}
-          </Link>
+                {displayName.charAt(0).toUpperCase() || (
+                  <UserOutlined style={{ fontSize: 14 }} />
+                )}
+              </span>
+              {!collapsed ? (
+                <Text
+                  style={{
+                    color: "#fff",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    flex: 1,
+                    minWidth: 0,
+                  }}
+                >
+                  {displayName}
+                </Text>
+              ) : null}
+            </Link>
+          </span>
         </Tooltip>
       </div>
     </div>
@@ -397,12 +513,12 @@ export function AppShell({
 
   const selectedKey = pathname.startsWith("/profile")
     ? "/profile"
-    : ([...navItems]
-      .sort((a, b) => b.key.length - a.key.length)
-      .find(
-        (item) =>
-          pathname === item.key || pathname.startsWith(`${item.key}/`),
-      )?.key ?? "/dashboard");
+    : ([...leafNavItems(navItems)]
+        .sort((a, b) => b.key.length - a.key.length)
+        .find(
+          (item) =>
+            pathname === item.key || pathname.startsWith(`${item.key}/`),
+        )?.key ?? "/dashboard");
 
   useEffect(() => {
     setMounted(true);

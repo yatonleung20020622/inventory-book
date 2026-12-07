@@ -3,6 +3,7 @@
 import {
   DeleteOutlined,
   EditOutlined,
+  EyeOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
 import {
@@ -202,17 +203,16 @@ export function TravelPlansManager({ plans }: { plans: TravelPlanListItem[] }) {
             {
               title: "Actions",
               key: "actions",
-              width: 160,
+              width: 120,
               render: (_: unknown, row) => (
-                <Space>
+                <Space size={0}>
                   <Link href={`/travel/plans/${row.id}`}>
-                    <Button size="small" type="primary">
-                      Open
-                    </Button>
+                    <Button type="link" icon={<EyeOutlined />} aria-label="Open plan" />
                   </Link>
                   <Button
-                    size="small"
+                    type="link"
                     icon={<EditOutlined />}
+                    aria-label="Edit plan"
                     onClick={() => {
                       setEditing(row);
                       setOpen(true);
@@ -220,13 +220,16 @@ export function TravelPlansManager({ plans }: { plans: TravelPlanListItem[] }) {
                   />
                   <Popconfirm
                     title="Delete this plan and all research items?"
+                    okText="Delete"
+                    cancelText="Cancel"
                     onConfirm={() => onDelete(row.id)}
                   >
                     <Button
-                      size="small"
+                      type="link"
                       danger
                       icon={<DeleteOutlined />}
                       loading={pending}
+                      aria-label="Delete plan"
                     />
                   </Popconfirm>
                 </Space>

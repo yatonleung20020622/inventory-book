@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AppBreadcrumb } from "@/components/app-breadcrumb";
 import { CategoryTag } from "@/components/category-tag";
+import { ItemImagesPanel } from "@/components/item-images-panel";
 import { MajorColorSwatch } from "@/components/major-color-swatch";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { listCategories } from "@/lib/actions/categories";
@@ -296,6 +297,7 @@ async function ItemDetails({
         </div>
 
         <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
+          <ItemImagesPanel itemId={item.id} itemName={item.name} />
           {item.isBox ? (
             <AddItemToBox boxId={item.id} boxName={item.name} />
           ) : null}

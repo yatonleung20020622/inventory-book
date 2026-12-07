@@ -56,11 +56,28 @@ model Item {
   categories          ItemCategory[]
   locationChanges     ItemLocationChange[]
   disposition         ItemDisposition?
+  images              ItemImage[]
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
   @@index([userId])
   @@index([locationId])
+}
+
+model ItemImage {
+  id          String   @id @default(cuid())
+  itemId      String
+  item        Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  objectKey   String   @map("object_key")
+  fileName    String   @map("file_name")
+  contentType String   @map("content_type")
+  sizeBytes   Int      @map("size_bytes")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now())
+
+  @@index([itemId])
+  @@index([sortOrder])
+  @@map("item_images")
 }
 
 model ItemDisposition {
@@ -383,24 +400,65 @@ enum DeclutterStatus {
 }
 
 model DeclutterListing {
-  id           String          @id @default(cuid())
+  id           String                  @id @default(cuid())
   title        String
-  description  String          @default("") @db.Text
-  condition    String          @default("")
-  price        String          @default("")
-  locationNote String          @default("")
-  contactNote  String          @default("")
-  status       DeclutterStatus @default(AVAILABLE)
-  sortOrder    Int             @default(0)
+  description  String                  @default("") @db.Text
+  condition    String                  @default("")
+  price        String                  @default("")
+  locationNote String                  @default("")
+  contactNote  String                  @default("")
+  status       DeclutterStatus         @default(AVAILABLE)
+  sortOrder    Int                     @default(0)
   categoryId   String?
-  category     Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  category     Category?               @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  images       DeclutterListingImage[]
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
 
   @@index([categoryId])
   @@index([status])
   @@index([sortOrder])
   @@map("declutter_listings")
+}
+
+model DeclutterListingImage {
+  id          String           @id @default(cuid())
+  listingId   String
+  listing     DeclutterListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  objectKey   String           @map("object_key")
+  fileName    String           @map("file_name")
+  contentType String           @map("content_type")
+  sizeBytes   Int              @map("size_bytes")
+  sortOrder   Int              @default(0) @map("sort_order")
+  createdAt   DateTime         @default(now())
+
+  @@index([listingId])
+  @@index([sortOrder])
+  @@map("declutter_listing_images")
+}
+
+enum IncidentDatePrecision {
+  YEAR
+  YEAR_MONTH
+  DATE
+}
+
+model Incident {
+  id          String                @id @default(cuid())
+  title       String
+  description String                @default("") @db.Text
+  precision   IncidentDatePrecision
+  year        Int
+  month       Int?
+  day         Int?
+  /// Normalized start day (YYYY-MM-DD) used for sorting and countdown.
+  occursOn    String
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@index([occursOn])
+  @@index([precision])
+  @@map("incidents")
 }
 
 enum TrainSessionStatus {

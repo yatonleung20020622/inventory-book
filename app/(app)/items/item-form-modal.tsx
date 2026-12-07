@@ -1,7 +1,9 @@
 "use client";
 
+import { UploadOutlined } from "@ant-design/icons";
 import {
   AutoComplete,
+  Button,
   ColorPicker,
   DatePicker,
   Form,
@@ -10,10 +12,13 @@ import {
   Modal,
   Select,
   Switch,
+  Upload,
+  type UploadFile,
 } from "antd";
 import type { Color } from "antd/es/color-picker";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
+import { ItemImagesPanel } from "@/components/item-images-panel";
 import type { ItemRecord } from "@/lib/actions/items";
 
 export type ItemFormLocationOption = {
@@ -122,7 +127,7 @@ type ItemFormModalProps = {
   categories: ItemFormCategoryOption[];
   brandOptions: string[];
   onCancel: () => void;
-  onSubmit: (values: ItemFormValues) => void;
+  onSubmit: (values: ItemFormValues, pendingFiles: File[]) => void;
 };
 
 export function ItemFormModal({
@@ -137,10 +142,12 @@ export function ItemFormModal({
 }: ItemFormModalProps) {
   const [form] = Form.useForm<ItemFormValues>();
   const [brandSearch, setBrandSearch] = useState("");
+  const [pendingFileList, setPendingFileList] = useState<UploadFile[]>([]);
   const isBox = Form.useWatch("isBox", form);
 
   useEffect(() => {
     if (!open) return;
+    setPendingFileList([]);
     if (editing) {
       form.setFieldsValue({
         name: editing.name,
@@ -177,6 +184,13 @@ export function ItemFormModal({
       : brandOptions
   ).map((brand) => ({ value: brand }));
 
+  function handleFinish(values: ItemFormValues) {
+    const files = pendingFileList
+      .map((entry) => entry.originFileObj)
+      .filter((file): file is File => file instanceof File);
+    onSubmit(values, files);
+  }
+
   if (!open) {
     return null;
   }
@@ -190,10 +204,10 @@ export function ItemFormModal({
       confirmLoading={pending}
       okText={editing ? "Save" : "Create"}
       destroyOnHidden
-      width="min(520px, calc(100vw - 24px))"
+      width="min(640px, calc(100vw - 24px))"
       styles={{
         body: {
-          maxHeight: "min(60vh, 480px)",
+          maxHeight: "min(70vh, 640px)",
           overflowY: "auto",
           paddingRight: 4,
         },
@@ -203,9 +217,62 @@ export function ItemFormModal({
         form={form}
         layout="vertical"
         requiredMark="optional"
-        onFinish={onSubmit}
+        onFinish={handleFinish}
         initialValues={emptyItemFormValues}
       >
+        <Form.Item
+          label="Photos (optional)"
+          extra={
+            editing
+              ? "Upload or delete photos for this item. New uploads are compressed first."
+              : "Optional. Selected photos are compressed and uploaded after the item is created."
+          }
+        >
+          {editing ? (
+            <ItemImagesPanel
+              itemId={editing.id}
+              itemName={editing.name}
+              compact
+            />
+          ) : (
+            <Upload
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              listType="picture-card"
+              multiple
+              fileList={pendingFileList}
+              beforeUpload={() => false}
+              onChange={({ fileList }) => setPendingFileList(fileList)}
+            >
+              {pendingFileList.length >= 12 ? null : (
+                <button
+                  type="button"
+                  style={{
+                    border: 0,
+                    background: "none",
+                    cursor: "pointer",
+                    color: "var(--foreground)",
+                  }}
+                >
+                  <UploadOutlined />
+                  <div style={{ marginTop: 8 }}>Add</div>
+                </button>
+              )}
+            </Upload>
+          )}
+        </Form.Item>
+        {!editing && pendingFileList.length > 0 ? (
+          <div style={{ marginTop: -8, marginBottom: 8 }}>
+            <Button
+              type="link"
+              danger
+              onClick={() => setPendingFileList([])}
+              style={{ paddingInline: 0 }}
+            >
+              Clear selected photos
+            </Button>
+          </div>
+        ) : null}
+
         <Form.Item
           label="Name"
           name="name"

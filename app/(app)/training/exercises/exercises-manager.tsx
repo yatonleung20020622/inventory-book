@@ -152,12 +152,13 @@ export function TrainingExercisesManager({
             {
               title: "Actions",
               key: "actions",
-              width: 120,
+              width: 100,
               render: (_: unknown, row: TrainExerciseRecord) => (
-                <Space>
+                <Space size={0}>
                   <Button
-                    size="small"
+                    type="link"
                     icon={<EditOutlined />}
+                    aria-label="Edit exercise"
                     onClick={() => {
                       setEditing(row);
                       setOpen(true);
@@ -165,13 +166,16 @@ export function TrainingExercisesManager({
                   />
                   <Popconfirm
                     title="Delete this exercise?"
+                    okText="Delete"
+                    cancelText="Cancel"
                     onConfirm={() => onDelete(row.id)}
                   >
                     <Button
-                      size="small"
+                      type="link"
                       danger
                       icon={<DeleteOutlined />}
                       loading={pending}
+                      aria-label="Delete exercise"
                     />
                   </Popconfirm>
                 </Space>

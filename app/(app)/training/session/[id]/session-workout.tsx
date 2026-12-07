@@ -419,7 +419,12 @@ export function SessionWorkout({
                   });
                 }}
               >
-                <Button size="small" danger icon={<DeleteOutlined />} />
+                <Button
+                  type="link"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label="Remove exercise"
+                />
               </Popconfirm>
             </Space>
           }
@@ -446,12 +451,14 @@ export function SessionWorkout({
                 render: (sec: number) => `${sec}s`,
               },
               {
-                title: "",
+                title: "Actions",
                 key: "actions",
-                width: 60,
+                width: 72,
                 render: (_: unknown, row) => (
                   <Popconfirm
                     title="Delete set?"
+                    okText="Delete"
+                    cancelText="Cancel"
                     onConfirm={() => {
                       startTransition(async () => {
                         const result = await deleteTrainSet(row.id);
@@ -464,7 +471,12 @@ export function SessionWorkout({
                       });
                     }}
                   >
-                    <Button size="small" danger icon={<DeleteOutlined />} />
+                    <Button
+                      type="link"
+                      danger
+                      icon={<DeleteOutlined />}
+                      aria-label="Delete set"
+                    />
                   </Popconfirm>
                 ),
               },

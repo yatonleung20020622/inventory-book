@@ -169,9 +169,8 @@ export function ListingComments({
                     onConfirm={() => onDelete(comment.id)}
                   >
                     <Button
-                      type="text"
+                      type="link"
                       danger
-                      size="small"
                       icon={<DeleteOutlined />}
                       aria-label="Delete comment"
                       loading={pending}

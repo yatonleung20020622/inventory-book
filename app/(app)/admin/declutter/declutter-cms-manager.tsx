@@ -5,6 +5,7 @@ import {
   EditOutlined,
   ExportOutlined,
   PlusOutlined,
+  UploadOutlined,
 } from "@ant-design/icons";
 import {
   App,
@@ -19,10 +20,13 @@ import {
   Table,
   Tag,
   Typography,
+  Upload,
+  type UploadFile,
 } from "antd";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
+import { DeclutterImagesPanel } from "@/components/declutter-images-panel";
 import { TableFrame } from "@/components/table-frame";
 import type { CategoryRecord } from "@/lib/actions/categories";
 import {
@@ -30,6 +34,7 @@ import {
   upsertDeclutterListing,
   type DeclutterListingRecord,
 } from "@/lib/actions/declutter";
+import { uploadDeclutterImagesWithCompression } from "@/lib/upload-declutter-images-client";
 
 type ListingFormValues = {
   title: string;
@@ -91,10 +96,12 @@ export function DeclutterCmsManager({
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<DeclutterListingRecord | null>(null);
+  const [pendingFileList, setPendingFileList] = useState<UploadFile[]>([]);
   const [form] = Form.useForm<ListingFormValues>();
 
   useEffect(() => {
     if (!open) return;
+    setPendingFileList([]);
     if (editing) {
       form.setFieldsValue({
         title: editing.title,
@@ -125,9 +132,14 @@ export function DeclutterCmsManager({
   function closeModal() {
     setOpen(false);
     setEditing(null);
+    setPendingFileList([]);
   }
 
   function onSubmit(values: ListingFormValues) {
+    const pendingFiles = pendingFileList
+      .map((entry) => entry.originFileObj)
+      .filter((file): file is File => file instanceof File);
+
     startTransition(async () => {
       const result = await upsertDeclutterListing({
         id: editing?.id,
@@ -147,7 +159,24 @@ export function DeclutterCmsManager({
         return;
       }
 
-      message.success(result.message);
+      if (!editing && result.id && pendingFiles.length > 0) {
+        const uploadResult = await uploadDeclutterImagesWithCompression(
+          result.id,
+          pendingFiles,
+        );
+        if (uploadResult.failed > 0) {
+          message.warning(
+            `${result.message} Uploaded ${uploadResult.uploaded}/${pendingFiles.length} photos.`,
+          );
+        } else {
+          message.success(
+            `${result.message} Uploaded ${uploadResult.uploaded} photo${uploadResult.uploaded === 1 ? "" : "s"}.`,
+          );
+        }
+      } else {
+        message.success(result.message);
+      }
+
       closeModal();
       router.refresh();
     });
@@ -204,6 +233,29 @@ export function DeclutterCmsManager({
           scroll={{ x: 900 }}
           columns={[
             {
+              title: "Photos",
+              dataIndex: "imageCount",
+              width: 88,
+              align: "center",
+              render: (count: number, row) =>
+                row.coverUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={row.coverUrl}
+                    alt=""
+                    style={{
+                      width: 48,
+                      height: 48,
+                      objectFit: "cover",
+                      borderRadius: 6,
+                      border: "1px solid var(--border-color)",
+                    }}
+                  />
+                ) : (
+                  <span style={{ color: "var(--muted)" }}>{count || "—"}</span>
+                ),
+            },
+            {
               title: "Title",
               dataIndex: "title",
               render: (title: string, row) => (
@@ -212,6 +264,7 @@ export function DeclutterCmsManager({
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {row.price.trim() ? row.price : "Free"}
                     {row.condition ? ` · ${row.condition}` : ""}
+                    {row.imageCount > 0 ? ` · ${row.imageCount} photos` : ""}
                   </Typography.Text>
                 </Space>
               ),
@@ -241,26 +294,34 @@ export function DeclutterCmsManager({
             {
               title: "Actions",
               key: "actions",
-              width: 160,
+              width: 140,
               render: (_: unknown, row) => (
-                <Space>
+                <Space size={0}>
                   <Button
-                    size="small"
+                    type="link"
                     icon={<EditOutlined />}
                     onClick={() => openEdit(row)}
+                    aria-label="Edit listing"
                   />
                   <Link href={`/public/declutter/${row.id}`} target="_blank">
-                    <Button size="small" icon={<ExportOutlined />} />
+                    <Button
+                      type="link"
+                      icon={<ExportOutlined />}
+                      aria-label="Preview listing"
+                    />
                   </Link>
                   <Popconfirm
                     title="Delete this listing?"
+                    okText="Delete"
+                    cancelText="Cancel"
                     onConfirm={() => onDelete(row.id)}
                   >
                     <Button
-                      size="small"
+                      type="link"
                       danger
                       icon={<DeleteOutlined />}
                       loading={pending}
+                      aria-label="Delete listing"
                     />
                   </Popconfirm>
                 </Space>
@@ -279,6 +340,13 @@ export function DeclutterCmsManager({
         okText={editing ? "Save" : "Create"}
         destroyOnHidden
         width="min(640px, calc(100vw - 24px))"
+        styles={{
+          body: {
+            maxHeight: "min(70vh, 640px)",
+            overflowY: "auto",
+            paddingRight: 4,
+          },
+        }}
       >
         <Form
           form={form}
@@ -287,6 +355,60 @@ export function DeclutterCmsManager({
           onFinish={onSubmit}
           initialValues={emptyFormValues}
         >
+          <Form.Item
+            label="Photos (optional)"
+            extra={
+              editing
+                ? "Upload or delete photos for this listing. New uploads are compressed first."
+                : "Optional. Selected photos are compressed and uploaded after the listing is created."
+            }
+          >
+            {editing ? (
+              <DeclutterImagesPanel
+                listingId={editing.id}
+                listingTitle={editing.title}
+                compact
+                initialImages={editing.images}
+              />
+            ) : (
+              <Upload
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                listType="picture-card"
+                multiple
+                fileList={pendingFileList}
+                beforeUpload={() => false}
+                onChange={({ fileList }) => setPendingFileList(fileList)}
+              >
+                {pendingFileList.length >= 12 ? null : (
+                  <button
+                    type="button"
+                    style={{
+                      border: 0,
+                      background: "none",
+                      cursor: "pointer",
+                      color: "var(--foreground)",
+                    }}
+                  >
+                    <UploadOutlined />
+                    <div style={{ marginTop: 8 }}>Add</div>
+                  </button>
+                )}
+              </Upload>
+            )}
+          </Form.Item>
+          {!editing && pendingFileList.length > 0 ? (
+            <div style={{ marginTop: -8, marginBottom: 8 }}>
+              <Button
+                type="link"
+                danger
+                onClick={() => setPendingFileList([])}
+                style={{ paddingInline: 0 }}
+              >
+                Clear selected photos
+              </Button>
+            </div>
+          ) : null}
+
           <Form.Item
             label="Title"
             name="title"

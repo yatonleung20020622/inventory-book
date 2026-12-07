@@ -402,8 +402,7 @@ export function TravelPlanDetail({ plan }: { plan: TravelPlanRecord }) {
                     onConfirm={() => onDeleteImage(image.id)}
                   >
                     <Button
-                      type="text"
-                      size="small"
+                      type="link"
                       danger
                       icon={<DeleteOutlined />}
                       aria-label={`Delete ${image.fileName}`}
@@ -509,12 +508,13 @@ export function TravelPlanDetail({ plan }: { plan: TravelPlanRecord }) {
             {
               title: "Actions",
               key: "actions",
-              width: 110,
+              width: 100,
               render: (_: unknown, row) => (
-                <Space>
+                <Space size={0}>
                   <Button
-                    size="small"
+                    type="link"
                     icon={<EditOutlined />}
+                    aria-label="Edit research item"
                     onClick={() => {
                       setEditingItem(row);
                       setItemOpen(true);
@@ -522,13 +522,16 @@ export function TravelPlanDetail({ plan }: { plan: TravelPlanRecord }) {
                   />
                   <Popconfirm
                     title="Delete this item?"
+                    okText="Delete"
+                    cancelText="Cancel"
                     onConfirm={() => onDeleteItem(row.id)}
                   >
                     <Button
-                      size="small"
+                      type="link"
                       danger
                       icon={<DeleteOutlined />}
                       loading={pending}
+                      aria-label="Delete research item"
                     />
                   </Popconfirm>
                 </Space>

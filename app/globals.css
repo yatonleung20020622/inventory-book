@@ -172,6 +172,20 @@ body {
   height: 100%;
 }
 
+.sider-profile-link {
+  background: transparent !important;
+  transition: background-color 0.2s ease;
+}
+
+.sider-profile-link:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+a.sider-profile-link--active,
+a.sider-profile-link--active:hover {
+  background: rgba(22, 119, 255, 0.85) !important;
+}
+
 /* Keep tables inside the content card on phones (iPhone 13 ≈ 390px). */
 .ant-layout-content,
 .ant-layout-content > * {
@@ -505,3 +519,243 @@ body {
     animation: none;
   }
 }
+
+/* Incident countdown board */
+.incident-board {
+  --incident-soon: #cf1322;
+  --incident-near: #d48806;
+  --incident-later: #389e0d;
+  min-height: calc(100dvh - 180px);
+  padding: 4px 0 28px;
+  color: var(--foreground);
+}
+
+.incident-board__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: end;
+  margin-bottom: 20px;
+}
+
+.incident-board__eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.incident-board__title {
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.incident-board__lede {
+  margin: 8px 0 0;
+  max-width: 40rem;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.incident-board__manage {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.incident-board__manage:hover {
+  border-color: var(--foreground);
+}
+
+.incident-board__empty {
+  padding: 40px 20px;
+  border-radius: 8px;
+  border: 1px dashed var(--border-color);
+  background: var(--card-bg);
+  text-align: center;
+  color: var(--muted);
+}
+
+.incident-board__empty a {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
+.incident-board__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.incident-row {
+  display: grid;
+  grid-template-columns: 40px 140px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 18px 18px 18px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  border-left: 4px solid var(--incident-later);
+}
+
+.incident-row--featured {
+  padding: 22px 20px 22px 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.incident-board__urgency--soon {
+  border-left-color: var(--incident-soon);
+}
+
+.incident-board__urgency--near {
+  border-left-color: var(--incident-near);
+}
+
+.incident-board__urgency--later {
+  border-left-color: var(--incident-later);
+}
+
+.incident-row__rank {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--page-bg);
+  border: 1px solid var(--border-color);
+  margin-top: 6px;
+}
+
+.incident-row__countdown {
+  min-width: 0;
+}
+
+.incident-row__days {
+  font-size: 2.75rem;
+  font-weight: 750;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  color: var(--foreground);
+}
+
+.incident-row--featured .incident-row__days {
+  font-size: clamp(3rem, 6vw, 4rem);
+}
+
+.incident-board__urgency--soon .incident-row__days {
+  color: var(--incident-soon);
+}
+
+.incident-board__urgency--near .incident-row__days {
+  color: var(--incident-near);
+}
+
+.incident-board__urgency--later .incident-row__days {
+  color: var(--incident-later);
+}
+
+.incident-row__days-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.incident-row__days-meta strong {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.incident-row__content {
+  min-width: 0;
+}
+
+.incident-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.incident-row__precision {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--page-bg);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.incident-row__summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.incident-row__title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.incident-row--featured .incident-row__title {
+  font-size: clamp(1.35rem, 2.5vw, 1.7rem);
+}
+
+.incident-row__detail {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.incident-row__desc {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--foreground);
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .incident-row,
+  .incident-row--featured {
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 10px 12px;
+  }
+
+  .incident-row__countdown {
+    grid-column: 2;
+  }
+
+  .incident-row__content {
+    grid-column: 1 / -1;
+  }
+}
+
