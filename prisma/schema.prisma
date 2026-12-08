@@ -13,22 +13,14 @@ enum Role {
 }
 
 model User {
-  id              String               @id @default(cuid())
-  email           String               @unique
-  username        String               @default("")
-  phone           String               @default("")
-  passwordHash    String
-  role            Role                 @default(USER)
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
-  items               Item[]
-  locations           Location[]
-  categories          Category[]
-  saleListings        SaleListing[]
-  saleComments        SaleListingComment[]
-  itemRelations       ItemRelation[]
-  itemLocationChanges ItemLocationChange[]
-  itemDispositions    ItemDisposition[]
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String   @default("")
+  phone        String   @default("")
+  passwordHash String
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 model Item {
@@ -48,9 +40,6 @@ model Item {
   remarks        String         @default("") @db.Text
   locationId     String?
   location       Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  userId         String
-  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  saleListings        SaleListing[]
   relationsFrom       ItemRelation[]      @relation("ItemRelationsFrom")
   relationsTo         ItemRelation[]      @relation("ItemRelationsTo")
   categories          ItemCategory[]
@@ -60,7 +49,6 @@ model Item {
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
 
-  @@index([userId])
   @@index([locationId])
 }
 
@@ -84,8 +72,6 @@ model ItemDisposition {
   id               String   @id @default(cuid())
   itemId           String   @unique
   item             Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  userId           String
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   workingCondition String   @default("") @map("working_condition")
   disposalStatus   String   @default("") @map("disposal_status")
   disposalMethod   String   @default("") @map("disposal_method")
@@ -97,7 +83,6 @@ model ItemDisposition {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  @@index([userId])
   @@index([disposalStatus])
   @@map("item_dispositions")
 }
@@ -106,8 +91,6 @@ model ItemLocationChange {
   id               String   @id @default(cuid())
   itemId           String
   item             Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  userId           String
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   fromLocationId   String?
   toLocationId     String?
   fromLocationName String   @default("")
@@ -115,7 +98,6 @@ model ItemLocationChange {
   createdAt        DateTime @default(now())
 
   @@index([itemId])
-  @@index([userId])
   @@index([createdAt])
 }
 
@@ -123,15 +105,12 @@ model Category {
   id                String             @id @default(cuid())
   name              String
   color             String             @default("")
-  userId            String
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   items             ItemCategory[]
   declutterListings DeclutterListing[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 
-  @@unique([userId, name])
-  @@index([userId])
+  @@unique([name])
 }
 
 model ItemCategory {
@@ -151,55 +130,12 @@ model ItemRelation {
   toItemId   String
   toItem     Item     @relation("ItemRelationsTo", fields: [toItemId], references: [id], onDelete: Cascade)
   type       String
-  userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   @@unique([fromItemId, toItemId, type])
   @@index([fromItemId])
   @@index([toItemId])
-  @@index([userId])
-}
-
-model SaleListing {
-  id           String               @id @default(cuid())
-  itemId       String
-  item         Item                 @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  userId       String
-  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name         String               @default("")
-  brand        String               @default("")
-  quantity     Int                  @default(1)
-  unit         String               @default("個")
-  desc         String               @default("") @db.Text
-  notice       String               @default("") @db.Text
-  purchaseDate String               @default("")
-  condition    String               @default("")
-  isVirtual    Boolean              @default(false)
-  salePrice    String               @default("")
-  note         String               @default("") @db.Text
-  comments     SaleListingComment[]
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
-
-  @@unique([userId, itemId])
-  @@index([userId])
-  @@index([itemId])
-}
-
-model SaleListingComment {
-  id        String      @id @default(cuid())
-  listingId String
-  listing   SaleListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  body      String      @db.Text
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-
-  @@index([listingId])
-  @@index([userId])
 }
 
 model Location {
@@ -210,13 +146,10 @@ model Location {
   lon       String   @default("")
   isExpired Boolean  @default(false) @map("is_expired")
   isDefault Boolean  @default(false) @map("is_default")
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   items     Item[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([userId])
   @@map("locations")
 }
 
@@ -528,4 +461,27 @@ model TrainSet {
   @@unique([sessionExerciseId, setIndex])
   @@index([sessionExerciseId])
   @@map("train_sets")
+}
+
+model RiotApiConfig {
+  id        String   @id @default("default")
+  apiKey    String   @default("") @db.Text @map("api_key")
+  updatedAt DateTime @updatedAt
+
+  @@map("riot_api_config")
+}
+
+model RiotId {
+  id             String   @id @default(cuid())
+  gameName       String   @map("game_name")
+  tagLine        String   @map("tag_line")
+  routingRegion  String   @default("asia") @map("routing_region")
+  platformRegion String   @default("tw2") @map("platform_region")
+  note           String   @default("") @db.Text
+  puuid          String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([gameName, tagLine, routingRegion])
+  @@map("riot_ids")
 }

@@ -131,14 +131,13 @@ async function toListingRecord(row: {
   };
 }
 
-async function resolveOwnedCategoryId(
-  userId: string,
+async function resolveCategoryId(
   categoryId: string | null | undefined,
 ): Promise<string | null> {
   const trimmed = (categoryId ?? "").trim();
   if (!trimmed) return null;
-  const category = await prisma.category.findFirst({
-    where: { id: trimmed, userId },
+  const category = await prisma.category.findUnique({
+    where: { id: trimmed },
     select: { id: true },
   });
   if (!category) {
@@ -211,7 +210,7 @@ export async function upsertDeclutterListing(input: {
   categoryId?: string | null;
 }): Promise<DeclutterActionResult> {
   try {
-    const admin = await requireAdmin();
+    await requireAdmin();
     const title = input.title.trim();
     if (!title) {
       return { ok: false, message: "Title is required." };
@@ -223,7 +222,7 @@ export async function upsertDeclutterListing(input: {
 
     let categoryId: string | null;
     try {
-      categoryId = await resolveOwnedCategoryId(admin.id, input.categoryId);
+      categoryId = await resolveCategoryId(input.categoryId);
     } catch {
       return { ok: false, message: "Invalid category." };
     }

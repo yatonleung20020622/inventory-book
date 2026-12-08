@@ -18,13 +18,12 @@ import {
   MenuOutlined,
   MenuUnfoldOutlined,
   ScheduleOutlined,
-  ShopOutlined,
   FileTextOutlined,
   HeartOutlined,
   TagsOutlined,
-  TagOutlined,
   TeamOutlined,
   ThunderboltOutlined,
+  TrophyOutlined,
   UnorderedListOutlined,
   UserOutlined,
 } from "@ant-design/icons";
@@ -87,6 +86,12 @@ const trainingNavItems = [
   },
 ];
 
+const lolNavItem = {
+  key: "/lol",
+  icon: <TrophyOutlined />,
+  label: "LoL",
+};
+
 const restNavItems = [
   {
     key: "/travel",
@@ -102,16 +107,6 @@ const restNavItems = [
     key: "/travel/plans",
     icon: <ScheduleOutlined />,
     label: "Travel plans",
-  },
-  {
-    key: "/sales",
-    icon: <ShopOutlined />,
-    label: "Selling now",
-  },
-  {
-    key: "/sales/mine",
-    icon: <TagOutlined />,
-    label: "My posts",
   },
   {
     key: "/items",
@@ -207,6 +202,7 @@ function buildNavItems(role: "USER" | "ADMIN"): NavNode[] {
       storageNavGroup,
       incidentNavGroup,
       ...trainingNavItems,
+      lolNavItem,
       ...restNavItems,
     ];
   }
@@ -217,6 +213,7 @@ function buildNavItems(role: "USER" | "ADMIN"): NavNode[] {
     declutterNavItem,
     incidentNavGroup,
     ...trainingNavItems,
+    lolNavItem,
     ...restNavItems,
     ...adminNavItems,
   ];
@@ -353,15 +350,15 @@ function SideNav({
                     </Link>
                   ),
                 };
-            // Group breaks: Dashboard+Storage | CV | Declutter | Incidents | Training | Travel | Selling | Items… | Users
+            // Group breaks: Dashboard+Storage | CV | Declutter | Incidents | Training | LoL | Travel | Items… | Users
             if (
               item.key === "storage" ||
               item.key === "/admin/cv" ||
               item.key === "/admin/declutter" ||
               item.key === "incidents" ||
               item.key === "/training/exercises" ||
+              item.key === "/lol" ||
               item.key === "/travel/plans" ||
-              item.key === "/sales/mine" ||
               (item.key === "/categories" && role === "ADMIN")
             ) {
               return [

@@ -35,12 +35,11 @@ type LocationRow = {
   _count: { items: number };
 };
 
-async function requireUserId() {
+async function requireLogin() {
   const session = await auth();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
-  return session.user.id;
 }
 
 function toLocationRecord(location: LocationRow): LocationRecord {
@@ -58,10 +57,9 @@ function toLocationRecord(location: LocationRow): LocationRecord {
   };
 }
 
-async function clearOtherDefaults(userId: string, keepId?: string) {
+async function clearOtherDefaults(keepId?: string) {
   await prisma.location.updateMany({
     where: {
-      userId,
       isDefault: true,
       ...(keepId ? { id: { not: keepId } } : {}),
     },
@@ -70,9 +68,8 @@ async function clearOtherDefaults(userId: string, keepId?: string) {
 }
 
 export async function listLocations(): Promise<LocationRecord[]> {
-  const userId = await requireUserId();
+  await requireLogin();
   const locations = await prisma.location.findMany({
-    where: { userId },
     include: { _count: { select: { items: true } } },
     orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
   });
@@ -88,7 +85,7 @@ export async function createLocation(input: {
   isDefault?: boolean;
 }): Promise<LocationActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const name = input.name.trim();
     const address = (input.address ?? "").trim();
     const lat = (input.lat ?? "").trim();
@@ -99,11 +96,11 @@ export async function createLocation(input: {
       return { ok: false, message: "Location name is required." };
     }
 
-    const count = await prisma.location.count({ where: { userId } });
+    const count = await prisma.location.count();
     const isDefault = count === 0 ? true : Boolean(input.isDefault);
 
     if (isDefault) {
-      await clearOtherDefaults(userId);
+      await clearOtherDefaults();
     }
 
     await prisma.location.create({
@@ -114,7 +111,6 @@ export async function createLocation(input: {
         lon,
         isExpired,
         isDefault,
-        userId,
       },
     });
 
@@ -136,7 +132,7 @@ export async function updateLocation(input: {
   isDefault: boolean;
 }): Promise<LocationActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const name = input.name.trim();
     const address = input.address.trim();
     const lat = input.lat.trim();
@@ -148,8 +144,8 @@ export async function updateLocation(input: {
       return { ok: false, message: "Location name is required." };
     }
 
-    const existing = await prisma.location.findFirst({
-      where: { id: input.id, userId },
+    const existing = await prisma.location.findUnique({
+      where: { id: input.id },
       select: { id: true, isExpired: true },
     });
 
@@ -159,7 +155,7 @@ export async function updateLocation(input: {
 
     if (isExpired && !existing.isExpired) {
       const itemCount = await prisma.item.count({
-        where: { locationId: input.id, userId },
+        where: { locationId: input.id },
       });
       if (itemCount > 0) {
         return {
@@ -173,11 +169,11 @@ export async function updateLocation(input: {
     }
 
     if (isDefault) {
-      await clearOtherDefaults(userId, input.id);
+      await clearOtherDefaults(input.id);
     }
 
-    const result = await prisma.location.updateMany({
-      where: { id: input.id, userId },
+    await prisma.location.update({
+      where: { id: input.id },
       data: {
         name,
         address,
@@ -188,18 +184,13 @@ export async function updateLocation(input: {
       },
     });
 
-    if (result.count === 0) {
-      return { ok: false, message: "Location not found." };
-    }
-
     // Keep exactly one default when possible.
     if (!isDefault) {
       const defaults = await prisma.location.count({
-        where: { userId, isDefault: true },
+        where: { isDefault: true },
       });
       if (defaults === 0) {
         const fallback = await prisma.location.findFirst({
-          where: { userId },
           orderBy: { createdAt: "asc" },
         });
         if (fallback) {
@@ -223,9 +214,9 @@ export async function setDefaultLocation(
   id: string,
 ): Promise<LocationActionResult> {
   try {
-    const userId = await requireUserId();
-    const location = await prisma.location.findFirst({
-      where: { id, userId },
+    await requireLogin();
+    const location = await prisma.location.findUnique({
+      where: { id },
       select: { id: true },
     });
 
@@ -233,7 +224,7 @@ export async function setDefaultLocation(
       return { ok: false, message: "Location not found." };
     }
 
-    await clearOtherDefaults(userId, id);
+    await clearOtherDefaults(id);
     await prisma.location.update({
       where: { id },
       data: { isDefault: true },
@@ -249,9 +240,9 @@ export async function setDefaultLocation(
 
 export async function deleteLocation(id: string): Promise<LocationActionResult> {
   try {
-    const userId = await requireUserId();
-    const existing = await prisma.location.findFirst({
-      where: { id, userId },
+    await requireLogin();
+    const existing = await prisma.location.findUnique({
+      where: { id },
       select: { id: true, isDefault: true },
     });
 
@@ -263,7 +254,6 @@ export async function deleteLocation(id: string): Promise<LocationActionResult> 
 
     if (existing.isDefault) {
       const fallback = await prisma.location.findFirst({
-        where: { userId },
         orderBy: { createdAt: "asc" },
       });
       if (fallback) {

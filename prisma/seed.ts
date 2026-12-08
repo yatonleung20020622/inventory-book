@@ -53,13 +53,12 @@ async function upsertUser(input: {
   });
 }
 
-async function clearDemoData(userId: string) {
+async function clearDemoData() {
   await prisma.item.deleteMany({
-    where: { userId, remarks: SEED_MARK },
+    where: { remarks: SEED_MARK },
   });
   await prisma.category.deleteMany({
     where: {
-      userId,
       name: {
         in: [
           "Electronics",
@@ -78,7 +77,6 @@ async function clearDemoData(userId: string) {
   });
   await prisma.location.deleteMany({
     where: {
-      userId,
       name: { in: ["Home", "Office", "Storage locker", "Parents' house"] },
     },
   });
@@ -103,10 +101,9 @@ type ItemSeed = {
   notice: string;
   locationId: string;
   categoryIds: string[];
-  forSale?: { salePrice: string; condition: string; note: string };
 };
 
-async function seedDemoInventory(userId: string, commenterId: string) {
+async function seedDemoInventory() {
   const home = await prisma.location.create({
     data: {
       name: "Home",
@@ -115,7 +112,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       lon: "114.1556",
       isDefault: true,
       isExpired: false,
-      userId,
     },
   });
   const office = await prisma.location.create({
@@ -126,7 +122,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       lon: "114.2110",
       isDefault: false,
       isExpired: false,
-      userId,
     },
   });
   const locker = await prisma.location.create({
@@ -137,7 +132,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       lon: "114.2080",
       isDefault: false,
       isExpired: false,
-      userId,
     },
   });
   await prisma.location.create({
@@ -146,7 +140,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       address: "Tai Po old flat (expired lease)",
       isDefault: false,
       isExpired: true,
-      userId,
     },
   });
 
@@ -166,7 +159,7 @@ async function seedDemoInventory(userId: string, commenterId: string) {
   const categories = await Promise.all(
     categorySeeds.map((entry) =>
       prisma.category.create({
-        data: { name: entry.name, color: entry.color, userId },
+        data: { name: entry.name, color: entry.color },
       }),
     ),
   );
@@ -204,11 +197,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       notice: "AppleCare+ until 2027",
       locationId: home.id,
       categoryIds: [cat.Electronics],
-      forSale: {
-        salePrice: "9800",
-        condition: "Like new",
-        note: "Includes original box and charger",
-      },
     },
     {
       name: "iPhone 15",
@@ -237,11 +225,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       notice: "",
       locationId: home.id,
       categoryIds: [cat.Electronics, cat.Wearables],
-      forSale: {
-        salePrice: "850",
-        condition: "Good",
-        note: "Works fine, battery ~85%",
-      },
     },
     {
       name: "Cable & adapter box",
@@ -313,11 +296,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       notice: "",
       locationId: office.id,
       categoryIds: [cat.Electronics],
-      forSale: {
-        salePrice: "Free",
-        condition: "Fair",
-        note: "Keycaps worn; giveaway if local pickup",
-      },
     },
     {
       name: "IKEA 書桌",
@@ -376,11 +354,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       notice: "",
       locationId: home.id,
       categoryIds: [cat.Kitchen],
-      forSale: {
-        salePrice: "400",
-        condition: "Like new",
-        note: "Includes basket and recipe booklet",
-      },
     },
     {
       name: "Switch OLED",
@@ -395,11 +368,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       notice: "",
       locationId: home.id,
       categoryIds: [cat.Electronics],
-      forSale: {
-        salePrice: "1600",
-        condition: "Good",
-        note: "Joy-Cons drift slightly on left stick",
-      },
     },
   ];
 
@@ -472,21 +440,20 @@ async function seedDemoInventory(userId: string, commenterId: string) {
       notice: n % 11 === 0 ? "Check before lending out" : "",
       locationId: locations[n % locations.length],
       categoryIds: [cat[template.category]],
-      ...(n % 17 === 0
-        ? {
-            forSale: {
-              salePrice: String(Math.max(20, Math.floor(price * 0.6))),
-              condition: n % 2 === 0 ? "Good" : "Fair",
-              note: "Seeded listing for Selling now",
-            },
-          }
-        : {}),
     });
     n += 1;
   }
 
   const itemSeeds = [...featured, ...generated];
-  const createdItems: { item: { id: string; name: string; brand: string; unit: string; desc: string; notice: string; purchaseDate: string }; forSale?: ItemSeed["forSale"] }[] = [];
+  const createdItems: {
+    id: string;
+    name: string;
+    brand: string;
+    unit: string;
+    desc: string;
+    notice: string;
+    purchaseDate: string;
+  }[] = [];
 
   for (const seed of itemSeeds) {
     const item = await prisma.item.create({
@@ -505,17 +472,16 @@ async function seedDemoInventory(userId: string, commenterId: string) {
         notice: seed.notice,
         remarks: SEED_MARK,
         locationId: seed.locationId,
-        userId,
         categories: {
           create: seed.categoryIds.map((categoryId) => ({ categoryId })),
         },
       },
     });
-    createdItems.push({ item, forSale: seed.forSale });
+    createdItems.push(item);
   }
 
   const byName = Object.fromEntries(
-    createdItems.map(({ item }) => [item.name, item]),
+    createdItems.map((item) => [item.name, item]),
   );
 
   const relations: { from: string; to: string; type: string }[] = [
@@ -535,56 +501,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
         fromItemId: fromItem.id,
         toItemId: toItem.id,
         type: relation.type,
-        userId,
-      },
-    });
-  }
-
-  const listings = [];
-  for (const { item, forSale } of createdItems) {
-    if (!forSale) continue;
-    const listing = await prisma.saleListing.create({
-      data: {
-        itemId: item.id,
-        userId,
-        name: item.name,
-        brand: item.brand,
-        quantity: 1,
-        unit: item.unit,
-        desc: item.desc,
-        notice: item.notice,
-        purchaseDate: item.purchaseDate,
-        condition: forSale.condition,
-        isVirtual: false,
-        salePrice: forSale.salePrice,
-        note: forSale.note,
-      },
-    });
-    listings.push(listing);
-  }
-
-  if (listings[0]) {
-    await prisma.saleListingComment.createMany({
-      data: [
-        {
-          listingId: listings[0].id,
-          userId: commenterId,
-          body: "Is this still available? Can I pick up in Central this weekend?",
-        },
-        {
-          listingId: listings[0].id,
-          userId,
-          body: "Yes — Saturday afternoon works. DM me a time.",
-        },
-      ],
-    });
-  }
-  if (listings[1]) {
-    await prisma.saleListingComment.create({
-      data: {
-        listingId: listings[1].id,
-        userId: commenterId,
-        body: "Would you take 700?",
       },
     });
   }
@@ -594,7 +510,6 @@ async function seedDemoInventory(userId: string, commenterId: string) {
     categories: categories.length,
     items: createdItems.length,
     relations: relations.length,
-    listings: listings.length,
   };
 }
 
@@ -606,7 +521,7 @@ function wantsDemoSeed() {
   return value === "1" || value === "true" || value === "yes";
 }
 
-async function seedDeclutterListing(adminUserId: string) {
+async function seedDeclutterListing() {
   const existing = await prisma.declutterListing.findFirst({
     select: { id: true },
   });
@@ -616,7 +531,6 @@ async function seedDeclutterListing(adminUserId: string) {
   }
 
   let category = await prisma.category.findFirst({
-    where: { userId: adminUserId },
     orderBy: { name: "asc" },
     select: { id: true },
   });
@@ -625,7 +539,6 @@ async function seedDeclutterListing(adminUserId: string) {
       data: {
         name: "Household",
         color: "#0F6E56",
-        userId: adminUserId,
       },
       select: { id: true },
     });
@@ -807,7 +720,7 @@ async function main() {
 
   const seedDemo = wantsDemoSeed();
   if (!seedDemo) {
-    await seedDeclutterListing(admin.id);
+    await seedDeclutterListing();
     console.log(
       "Skipped fake demo inventory. Use SEED_DEMO=true or npm run db:seed:demo to include it.",
     );
@@ -818,11 +731,11 @@ async function main() {
   const reset =
     process.env.SEED_RESET === "1" || process.env.SEED_RESET === "true";
   const existingSeedItems = await prisma.item.count({
-    where: { userId: admin.id, remarks: SEED_MARK },
+    where: { remarks: SEED_MARK },
   });
 
   if (existingSeedItems > 0 && !reset) {
-    await seedDeclutterListing(admin.id);
+    await seedDeclutterListing();
     console.log(
       `Demo inventory already present (${existingSeedItems} items). Set SEED_RESET=1 to recreate.`,
     );
@@ -834,14 +747,14 @@ async function main() {
       ? "SEED_RESET=1 — clearing previous demo inventory…"
       : "Clearing any leftover demo inventory before seed…",
   );
-  await clearDemoData(admin.id);
+  await clearDemoData();
 
-  const summary = await seedDemoInventory(admin.id, demoUser.id);
+  const summary = await seedDemoInventory();
   console.log(
-    `Demo data: ${summary.locations} locations, ${summary.categories} categories, ${summary.items} items, ${summary.relations} relations, ${summary.listings} sale listings`,
+    `Demo data: ${summary.locations} locations, ${summary.categories} categories, ${summary.items} items, ${summary.relations} relations`,
   );
   // After demo categories exist so the example listing can attach to one.
-  await seedDeclutterListing(admin.id);
+  await seedDeclutterListing();
   console.log("Log in as Andrew Leung / password (or the email).");
 }
 

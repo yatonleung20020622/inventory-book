@@ -36,12 +36,11 @@ const ALLOWED_TYPES = new Set([
 ]);
 const MAX_BYTES = 8 * 1024 * 1024;
 
-async function requireUserId() {
+async function requireLogin() {
   const session = await auth();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
-  return session.user.id;
 }
 
 function revalidateItem(itemId: string) {
@@ -78,19 +77,19 @@ function toRecord(
   };
 }
 
-async function requireOwnedItem(itemId: string, userId: string) {
-  return prisma.item.findFirst({
-    where: { id: itemId, userId },
+async function requireItem(itemId: string) {
+  return prisma.item.findUnique({
+    where: { id: itemId },
     select: { id: true },
   });
 }
 
 export async function listItemImages(itemId: string): Promise<ItemImageRecord[]> {
-  const userId = await requireUserId();
+  await requireLogin();
   const trimmed = itemId.trim();
   if (!trimmed) return [];
 
-  const item = await requireOwnedItem(trimmed, userId);
+  const item = await requireItem(trimmed);
   if (!item) return [];
 
   const rows = await prisma.itemImage.findMany({
@@ -110,13 +109,13 @@ export async function uploadItemImage(
   formData: FormData,
 ): Promise<ItemImageActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const trimmedItemId = itemId.trim();
     if (!trimmedItemId) {
       return { ok: false, message: "Item not found." };
     }
 
-    const item = await requireOwnedItem(trimmedItemId, userId);
+    const item = await requireItem(trimmedItemId);
     if (!item) {
       return { ok: false, message: "Item not found." };
     }
@@ -186,9 +185,9 @@ export async function deleteItemImage(
   imageId: string,
 ): Promise<ItemImageActionResult> {
   try {
-    const userId = await requireUserId();
-    const row = await prisma.itemImage.findFirst({
-      where: { id: imageId.trim(), item: { userId } },
+    await requireLogin();
+    const row = await prisma.itemImage.findUnique({
+      where: { id: imageId.trim() },
     });
     if (!row) {
       return { ok: false, message: "Image not found." };

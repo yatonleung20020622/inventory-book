@@ -53,7 +53,6 @@ import {
   disposalTagLabel,
   workingConditionLabel,
 } from "@/lib/item-disposition";
-import { isFreeSalePrice } from "@/lib/sale-price";
 import { uploadItemImagesWithCompression } from "@/lib/upload-item-images-client";
 import { ItemCsvUpdateModal } from "./item-csv-update-modal";
 import {
@@ -887,11 +886,6 @@ export function ItemsManager({
                               {record.boxPurpose.trim() || "Container"}
                             </Tag>
                           ) : null}
-                          {record.onSale ? (
-                            <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-                              On sale
-                            </Tag>
-                          ) : null}
                           <ItemStatusTags item={record} />
                         </Space>
                         <div
@@ -1041,22 +1035,6 @@ export function ItemsManager({
                           >
                             <Tag color="purple" style={{ marginInlineEnd: 0 }}>
                               {record.boxPurpose.trim() || "Container"}
-                            </Tag>
-                          </span>
-                        ) : null}
-                        {record.onSale ? (
-                          <span
-                            title={
-                              isFreeSalePrice(record.salePrice)
-                                ? "Sale price: Free"
-                                : record.salePrice?.trim()
-                                  ? `Sale price: ${record.salePrice}`
-                                  : "Posted for sale"
-                            }
-                            style={{ display: "inline-flex" }}
-                          >
-                            <Tag color="blue" style={{ marginInlineEnd: 0 }}>
-                              On sale
                             </Tag>
                           </span>
                         ) : null}

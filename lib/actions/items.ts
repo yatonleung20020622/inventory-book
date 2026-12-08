@@ -62,8 +62,6 @@ export type ItemRecord = {
   locationId: string | null;
   locationName: string | null;
   categories: ItemCategorySummary[];
-  onSale: boolean;
-  salePrice: string | null;
   workingCondition: WorkingCondition;
   disposalStatus: DisposalStatus;
   disposalMethod: DisposalMethod;
@@ -158,7 +156,6 @@ type ItemRow = {
   locationId: string | null;
   location: { name: string } | null;
   categories?: { category: { id: string; name: string; color: string } }[];
-  saleListings?: { id: string; salePrice: string }[];
   disposition?: DispositionRow;
   _count?: { images: number };
   images?: { objectKey: string }[];
@@ -166,24 +163,22 @@ type ItemRow = {
   updatedAt: Date;
 };
 
-async function requireUserId() {
+async function requireLogin() {
   const session = await auth();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
-  return session.user.id;
 }
 
-async function resolveOwnedLocation(
-  userId: string,
+async function resolveLocation(
   locationId: string | null | undefined,
 ): Promise<{ id: string; name: string } | null> {
   if (!locationId) {
     return null;
   }
 
-  const location = await prisma.location.findFirst({
-    where: { id: locationId, userId },
+  const location = await prisma.location.findUnique({
+    where: { id: locationId },
     select: { id: true, name: true },
   });
 
@@ -194,18 +189,12 @@ async function resolveOwnedLocation(
   return location;
 }
 
-async function resolveOwnedLocationId(
-  userId: string,
-  locationId: string | null | undefined,
-) {
-  const location = await resolveOwnedLocation(userId, locationId);
+async function resolveLocationId(locationId: string | null | undefined) {
+  const location = await resolveLocation(locationId);
   return location?.id ?? null;
 }
 
-async function resolveOwnedCategoryIds(
-  userId: string,
-  categoryIds: string[] | undefined,
-) {
+async function resolveCategoryIds(categoryIds: string[] | undefined) {
   const uniqueIds = Array.from(
     new Set((categoryIds ?? []).map((id) => id.trim()).filter(Boolean)),
   );
@@ -215,7 +204,7 @@ async function resolveOwnedCategoryIds(
   }
 
   const categories = await prisma.category.findMany({
-    where: { userId, id: { in: uniqueIds } },
+    where: { id: { in: uniqueIds } },
     select: { id: true },
   });
 
@@ -243,7 +232,6 @@ function dispositionFromRow(row: DispositionRow): ItemDispositionFields {
 }
 
 function toItemRecord(item: ItemRow): ItemRecord {
-  const listing = item.saleListings?.[0];
   const disposition = dispositionFromRow(item.disposition ?? null);
   return {
     id: item.id,
@@ -267,8 +255,6 @@ function toItemRecord(item: ItemRow): ItemRecord {
       name: row.category.name,
       color: row.category.color,
     })),
-    onSale: Boolean(listing),
-    salePrice: listing?.salePrice ?? null,
     workingCondition: disposition.workingCondition,
     disposalStatus: disposition.disposalStatus,
     disposalMethod: disposition.disposalMethod,
@@ -312,10 +298,6 @@ const itemInclude = {
       category: { name: "asc" as const },
     },
   },
-  saleListings: {
-    select: { id: true, salePrice: true },
-    take: 1,
-  },
   disposition: {
     select: {
       workingCondition: true,
@@ -338,37 +320,32 @@ const itemInclude = {
   },
 } satisfies Prisma.ItemInclude;
 
-function listItemsWhere(userId: string, filter: ItemListFilter) {
+function listItemsWhere(filter: ItemListFilter): Prisma.ItemWhereInput {
   if (filter === "all") {
-    return { userId };
+    return {};
   }
   if (filter === "to_dispose") {
     return {
-      userId,
       disposition: { disposalStatus: "to_dispose" },
     };
   }
   if (filter === "disposed") {
     return {
-      userId,
       disposition: { disposalStatus: "disposed" },
     };
   }
   if (filter === "lost") {
     return {
-      userId,
       disposition: { disposalStatus: "lost" },
     };
   }
   if (filter === "lent") {
     return {
-      userId,
       disposition: { disposalStatus: "lent" },
     };
   }
   if (filter === "disposal") {
     return {
-      userId,
       disposition: {
         disposalStatus: {
           in: ["to_dispose", "disposed"],
@@ -378,7 +355,6 @@ function listItemsWhere(userId: string, filter: ItemListFilter) {
   }
   // active: hide dispose / lost / lent items
   return {
-    userId,
     OR: [
       { disposition: null },
       {
@@ -394,7 +370,6 @@ function listItemsWhere(userId: string, filter: ItemListFilter) {
 
 async function syncItemDisposition(
   itemId: string,
-  userId: string,
   input: ItemDispositionInput,
   previousDisposedAt = "",
 ): Promise<{ ok: true } | { ok: false; message: string }> {
@@ -404,7 +379,7 @@ async function syncItemDisposition(
   }
 
   if (dispositionIsEmpty(resolved.fields)) {
-    await prisma.itemDisposition.deleteMany({ where: { itemId, userId } });
+    await prisma.itemDisposition.deleteMany({ where: { itemId } });
     return { ok: true };
   }
 
@@ -412,7 +387,6 @@ async function syncItemDisposition(
     where: { itemId },
     create: {
       itemId,
-      userId,
       workingCondition: resolved.fields.workingCondition,
       disposalStatus: resolved.fields.disposalStatus,
       disposalMethod: resolved.fields.disposalMethod,
@@ -440,9 +414,9 @@ async function syncItemDisposition(
 export async function listItems(
   filter: ItemListFilter = "active",
 ): Promise<ItemRecord[]> {
-  const userId = await requireUserId();
+  await requireLogin();
   const items = await prisma.item.findMany({
-    where: listItemsWhere(userId, filter),
+    where: listItemsWhere(filter),
     include: itemInclude,
     orderBy: { createdAt: "desc" },
   });
@@ -450,9 +424,9 @@ export async function listItems(
 }
 
 export async function getItem(id: string): Promise<ItemRecord | null> {
-  const userId = await requireUserId();
-  const item = await prisma.item.findFirst({
-    where: { id, userId },
+  await requireLogin();
+  const item = await prisma.item.findUnique({
+    where: { id },
     include: itemInclude,
   });
   return item ? attachCoverUrl(item) : null;
@@ -476,7 +450,7 @@ export async function createItem(input: {
   categoryIds?: string[];
 }): Promise<ItemActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const name = input.name.trim();
     const brand = (input.brand ?? "").trim();
     const majorColor = (input.majorColor ?? "").trim();
@@ -490,8 +464,8 @@ export async function createItem(input: {
     const purchaseDate = (input.purchaseDate ?? "").trim();
     const notice = (input.notice ?? "").trim();
     const remarks = (input.remarks ?? "").trim();
-    const locationId = await resolveOwnedLocationId(userId, input.locationId);
-    const categoryIds = await resolveOwnedCategoryIds(userId, input.categoryIds);
+    const locationId = await resolveLocationId(input.locationId);
+    const categoryIds = await resolveCategoryIds(input.categoryIds);
 
     if (!name) {
       return { ok: false, message: "Item name is required." };
@@ -516,7 +490,6 @@ export async function createItem(input: {
         notice,
         remarks,
         locationId,
-        userId,
         categories: {
           create: categoryIds.map((categoryId) => ({ categoryId })),
         },
@@ -553,9 +526,9 @@ export async function setItemDisposition(input: {
   custodyNotes?: string;
 }): Promise<ItemActionResult> {
   try {
-    const userId = await requireUserId();
-    const existing = await prisma.item.findFirst({
-      where: { id: input.itemId, userId },
+    await requireLogin();
+    const existing = await prisma.item.findUnique({
+      where: { id: input.itemId },
       select: {
         id: true,
         disposition: { select: { disposedAt: true } },
@@ -568,7 +541,6 @@ export async function setItemDisposition(input: {
 
     const synced = await syncItemDisposition(
       input.itemId,
-      userId,
       {
         workingCondition: input.workingCondition,
         disposalStatus: input.disposalStatus,
@@ -606,7 +578,7 @@ export async function createItemInBox(input: {
   desc?: string;
 }): Promise<ItemActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const name = input.name.trim();
     const brand = (input.brand ?? "").trim();
     const desc = (input.desc ?? "").trim();
@@ -621,7 +593,7 @@ export async function createItemInBox(input: {
     }
 
     const box = await prisma.item.findFirst({
-      where: { id: input.boxId, userId, isBox: true },
+      where: { id: input.boxId, isBox: true },
       select: { id: true, locationId: true },
     });
 
@@ -638,7 +610,6 @@ export async function createItemInBox(input: {
           quantity: Math.floor(quantity),
           unit,
           locationId: box.locationId,
-          userId,
           isBox: false,
           boxPurpose: "",
         },
@@ -650,13 +621,11 @@ export async function createItemInBox(input: {
             fromItemId: box.id,
             toItemId: item.id,
             type: BOX_CONTAINS_TYPE,
-            userId,
           },
           {
             fromItemId: item.id,
             toItemId: box.id,
             type: BOX_IN_TYPE,
-            userId,
           },
         ],
       });
@@ -684,9 +653,9 @@ export async function importItemsIntoBoxFromCsv(input: {
   csvText: string;
 }): Promise<ImportItemsResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const box = await prisma.item.findFirst({
-      where: { id: input.boxId, userId, isBox: true },
+      where: { id: input.boxId, isBox: true },
       select: { id: true, locationId: true },
     });
 
@@ -732,7 +701,6 @@ export async function importItemsIntoBoxFromCsv(input: {
               quantity: Math.floor(quantity),
               unit,
               locationId: box.locationId,
-              userId,
               isBox: false,
               boxPurpose: "",
             },
@@ -744,13 +712,11 @@ export async function importItemsIntoBoxFromCsv(input: {
                 fromItemId: box.id,
                 toItemId: item.id,
                 type: BOX_CONTAINS_TYPE,
-                userId,
               },
               {
                 fromItemId: item.id,
                 toItemId: box.id,
                 type: BOX_IN_TYPE,
-                userId,
               },
             ],
           });
@@ -810,7 +776,7 @@ export async function updateItem(input: {
   categoryIds?: string[];
 }): Promise<ItemActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const name = input.name.trim();
     const brand = input.brand.trim();
     const majorColor = input.majorColor.trim();
@@ -823,9 +789,9 @@ export async function updateItem(input: {
     const purchaseDate = input.purchaseDate.trim();
     const notice = input.notice.trim();
     const remarks = input.remarks.trim();
-    const nextLocation = await resolveOwnedLocation(userId, input.locationId);
+    const nextLocation = await resolveLocation(input.locationId);
     const locationId = nextLocation?.id ?? null;
-    const categoryIds = await resolveOwnedCategoryIds(userId, input.categoryIds);
+    const categoryIds = await resolveCategoryIds(input.categoryIds);
 
     if (!name) {
       return { ok: false, message: "Item name is required." };
@@ -834,8 +800,8 @@ export async function updateItem(input: {
       return { ok: false, message: "Quantity must be zero or greater." };
     }
 
-    const existing = await prisma.item.findFirst({
-      where: { id: input.id, userId },
+    const existing = await prisma.item.findUnique({
+      where: { id: input.id },
       select: {
         id: true,
         locationId: true,
@@ -855,7 +821,6 @@ export async function updateItem(input: {
             prisma.itemLocationChange.create({
               data: {
                 itemId: input.id,
-                userId,
                 fromLocationId: existing.locationId,
                 toLocationId: locationId,
                 fromLocationName: existing.location?.name ?? "",
@@ -911,9 +876,9 @@ export async function updateItem(input: {
 
 export async function deleteItem(id: string): Promise<ItemActionResult> {
   try {
-    const userId = await requireUserId();
-    const existing = await prisma.item.findFirst({
-      where: { id, userId },
+    await requireLogin();
+    const existing = await prisma.item.findUnique({
+      where: { id },
       select: { id: true },
     });
     if (!existing) {
@@ -935,12 +900,12 @@ export async function deleteItem(id: string): Promise<ItemActionResult> {
   }
 }
 
-/** Shallow-copy an item (fields + categories + disposition). Does not copy relations, sales, or box contents. */
+/** Shallow-copy an item (fields + categories + disposition). Does not copy relations or box contents. */
 export async function duplicateItem(id: string): Promise<ItemActionResult> {
   try {
-    const userId = await requireUserId();
-    const source = await prisma.item.findFirst({
-      where: { id, userId },
+    await requireLogin();
+    const source = await prisma.item.findUnique({
+      where: { id },
       include: {
         categories: { select: { categoryId: true } },
         disposition: {
@@ -980,7 +945,6 @@ export async function duplicateItem(id: string): Promise<ItemActionResult> {
         notice: source.notice,
         remarks: source.remarks,
         locationId: source.locationId,
-        userId,
         categories: {
           create: source.categories.map((category) => ({
             categoryId: category.categoryId,
@@ -990,7 +954,6 @@ export async function duplicateItem(id: string): Promise<ItemActionResult> {
           ? {
               disposition: {
                 create: {
-                  userId,
                   workingCondition: disposition.workingCondition,
                   disposalStatus: disposition.disposalStatus,
                   disposalMethod: disposition.disposalMethod,
@@ -1030,9 +993,8 @@ export async function importItemsFromCsv(
       return { ok: false, message: parsed.message };
     }
 
-    const userId = await requireUserId();
+    await requireLogin();
     const locations = await prisma.location.findMany({
-      where: { userId },
       select: { id: true, name: true },
     });
     const locationByName = new Map(
@@ -1085,7 +1047,6 @@ export async function importItemsFromCsv(
             notice: row.notice.trim(),
             remarks: row.remarks.trim(),
             locationId,
-            userId,
           },
         });
         created += 1;
@@ -1255,10 +1216,9 @@ export async function previewItemCsvUpdates(
       return { ok: false, message: parsed.message };
     }
 
-    const userId = await requireUserId();
+    await requireLogin();
     const [existingItems, locations] = await Promise.all([
       prisma.item.findMany({
-        where: { userId },
         select: {
           id: true,
           name: true,
@@ -1279,7 +1239,6 @@ export async function previewItemCsvUpdates(
         },
       }),
       prisma.location.findMany({
-        where: { userId },
         select: { id: true, name: true },
       }),
     ]);
@@ -1419,9 +1378,9 @@ export async function applyItemCsvUpdate(
   change: ItemCsvUpdatePreview,
 ): Promise<ItemActionResult> {
   try {
-    const userId = await requireUserId();
-    const existing = await prisma.item.findFirst({
-      where: { id: change.id, userId },
+    await requireLogin();
+    const existing = await prisma.item.findUnique({
+      where: { id: change.id },
       select: {
         id: true,
         categories: { select: { categoryId: true } },

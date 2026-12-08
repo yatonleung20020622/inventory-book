@@ -19,12 +19,11 @@ export type ItemRelationActionResult = {
   message: string;
 };
 
-async function requireUserId() {
+async function requireLogin() {
   const session = await auth();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
-  return session.user.id;
 }
 
 function revalidateItemPaths(itemIds: string[]) {
@@ -37,10 +36,10 @@ function revalidateItemPaths(itemIds: string[]) {
 export async function listItemRelations(
   itemId: string,
 ): Promise<ItemRelationRecord[]> {
-  const userId = await requireUserId();
+  await requireLogin();
 
-  const item = await prisma.item.findFirst({
-    where: { id: itemId, userId },
+  const item = await prisma.item.findUnique({
+    where: { id: itemId },
     select: { id: true },
   });
   if (!item) {
@@ -49,14 +48,14 @@ export async function listItemRelations(
 
   const [outgoing, incoming] = await Promise.all([
     prisma.itemRelation.findMany({
-      where: { fromItemId: itemId, userId },
+      where: { fromItemId: itemId },
       include: {
         toItem: { select: { id: true, name: true, brand: true } },
       },
       orderBy: { createdAt: "desc" },
     }),
     prisma.itemRelation.findMany({
-      where: { toItemId: itemId, userId },
+      where: { toItemId: itemId },
       include: {
         fromItem: { select: { id: true, name: true, brand: true } },
       },
@@ -92,7 +91,7 @@ export async function createItemRelation(input: {
   type: string;
 }): Promise<ItemRelationActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const type = input.type.trim();
 
     if (!type) {
@@ -106,12 +105,12 @@ export async function createItemRelation(input: {
     }
 
     const [fromItem, toItem] = await Promise.all([
-      prisma.item.findFirst({
-        where: { id: input.fromItemId, userId },
+      prisma.item.findUnique({
+        where: { id: input.fromItemId },
         select: { id: true },
       }),
-      prisma.item.findFirst({
-        where: { id: input.toItemId, userId },
+      prisma.item.findUnique({
+        where: { id: input.toItemId },
         select: { id: true },
       }),
     ]);
@@ -139,7 +138,6 @@ export async function createItemRelation(input: {
         fromItemId: fromItem.id,
         toItemId: toItem.id,
         type,
-        userId,
       },
     });
 
@@ -154,9 +152,9 @@ export async function deleteItemRelation(
   id: string,
 ): Promise<ItemRelationActionResult> {
   try {
-    const userId = await requireUserId();
-    const relation = await prisma.itemRelation.findFirst({
-      where: { id, userId },
+    await requireLogin();
+    const relation = await prisma.itemRelation.findUnique({
+      where: { id },
       select: { id: true, fromItemId: true, toItemId: true },
     });
 

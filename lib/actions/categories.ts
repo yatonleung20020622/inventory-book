@@ -25,12 +25,11 @@ type CategoryRow = {
   updatedAt: Date;
 };
 
-async function requireUserId() {
+async function requireLogin() {
   const session = await auth();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
-  return session.user.id;
 }
 
 function normalizeColor(value: string | undefined) {
@@ -55,9 +54,8 @@ function toCategoryRecord(category: CategoryRow): CategoryRecord {
 }
 
 export async function listCategories(): Promise<CategoryRecord[]> {
-  const userId = await requireUserId();
+  await requireLogin();
   const categories = await prisma.category.findMany({
-    where: { userId },
     orderBy: { name: "asc" },
   });
   return categories.map(toCategoryRecord);
@@ -68,7 +66,7 @@ export async function createCategory(input: {
   color?: string;
 }): Promise<CategoryActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const name = input.name.trim();
     const color = normalizeColor(input.color);
 
@@ -83,7 +81,6 @@ export async function createCategory(input: {
       data: {
         name,
         color,
-        userId,
       },
     });
 
@@ -109,7 +106,7 @@ export async function updateCategory(input: {
   color: string;
 }): Promise<CategoryActionResult> {
   try {
-    const userId = await requireUserId();
+    await requireLogin();
     const name = input.name.trim();
     const color = normalizeColor(input.color);
 
@@ -120,14 +117,19 @@ export async function updateCategory(input: {
       return { ok: false, message: "Color must be a hex value like #1677FF." };
     }
 
-    const result = await prisma.category.updateMany({
-      where: { id: input.id, userId },
-      data: { name, color },
+    const existing = await prisma.category.findUnique({
+      where: { id: input.id },
+      select: { id: true },
     });
 
-    if (result.count === 0) {
+    if (!existing) {
       return { ok: false, message: "Category not found." };
     }
+
+    await prisma.category.update({
+      where: { id: input.id },
+      data: { name, color },
+    });
 
     revalidatePath("/categories");
     revalidatePath("/items");
@@ -147,14 +149,17 @@ export async function updateCategory(input: {
 
 export async function deleteCategory(id: string): Promise<CategoryActionResult> {
   try {
-    const userId = await requireUserId();
-    const result = await prisma.category.deleteMany({
-      where: { id, userId },
+    await requireLogin();
+    const existing = await prisma.category.findUnique({
+      where: { id },
+      select: { id: true },
     });
 
-    if (result.count === 0) {
+    if (!existing) {
       return { ok: false, message: "Category not found." };
     }
+
+    await prisma.category.delete({ where: { id } });
 
     revalidatePath("/categories");
     revalidatePath("/items");

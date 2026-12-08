@@ -1,13 +1,10 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { auth } from "@/auth";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { APP_CHANNEL, APP_VERSION, getAppVersionLabel } from "@/lib/app-version";
 import { formatHkdTotal, sumItemValues } from "@/lib/item-price";
-import { listSharedSaleListings } from "@/lib/actions/sales";
 import { prisma } from "@/lib/prisma";
-import { ForSaleCarousel } from "./for-sale-carousel";
 
 function StatCard({
   label,
@@ -55,14 +52,12 @@ async function DashboardStats() {
 async function InventoryValueStats() {
   await connection();
   const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
+  if (!session?.user?.id) {
     return null;
   }
 
   const items = await prisma.item.findMany({
     where: {
-      userId,
       OR: [
         { disposition: null },
         {
@@ -146,31 +141,6 @@ function BetaVersionCard() {
   );
 }
 
-async function ForSaleSection() {
-  await connection();
-  const listings = await listSharedSaleListings();
-
-  return (
-    <section>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "baseline",
-          gap: 12,
-          marginBottom: 12,
-        }}
-      >
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>For sale</h2>
-        <Link href="/sales" style={{ fontSize: 13 }}>
-          View all
-        </Link>
-      </div>
-      <ForSaleCarousel listings={listings} />
-    </section>
-  );
-}
-
 export default function DashboardPage() {
   return (
     <>
@@ -197,13 +167,6 @@ export default function DashboardPage() {
           }
         >
           <InventoryValueStats />
-        </Suspense>
-      </div>
-      <div style={{ marginTop: 32 }}>
-        <Suspense
-          fallback={<PageSkeleton label="Loading for sale" variant="block" />}
-        >
-          <ForSaleSection />
         </Suspense>
       </div>
     </>

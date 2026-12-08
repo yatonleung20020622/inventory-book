@@ -14,20 +14,18 @@ export type ItemLocationChangeRecord = {
   createdAt: string;
 };
 
-async function requireUserId() {
+async function requireLogin() {
   const session = await auth();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
-  return session.user.id;
 }
 
 export async function listItemLocationChanges(): Promise<
   ItemLocationChangeRecord[]
 > {
-  const userId = await requireUserId();
+  await requireLogin();
   const rows = await prisma.itemLocationChange.findMany({
-    where: { userId },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
